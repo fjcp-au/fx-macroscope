@@ -1,0 +1,72 @@
+#!/bin/zsh
+# Make the self-signed "FXMacroscope" code-signing certificate, once (094501).
+# Usage: scripts/make-signing-cert [REPO]    (REPO defaults to the origin's owner/name)
+#
+# 0. checks gh is signed in, and creates the repo's `signing` environment (deployment branches
+#    main and tags v*) if it is missing, all before anything lands in the keychain
+# 1. makes a self-signed code-signing certificate named FXMacroscope (no person's name)
+# 2. imports it into the login keychain, trusted for code signing
+# 3. exports a .p12 with a random password
+# 4. sets SIGNING_CERTIFICATE_P12 (base64) and SIGNING_CERTIFICATE_PASSWORD as secrets of
+#    the repo's `signing` environment, from stdin
+# 5. deletes the .p12 and the password: the keychain and the secrets are the only copies
+#
+# It raises a Keychain prompt, so run it only on the human's "ready". Refuses to run when an
+# FXMacroscope identity already exists.
+set -euo pipefail
+
+name="FXMacroscope"
+repo="${1:-$(git -C "${0:A:h}/.." remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')}"
+login="$HOME/Library/Keychains/login.keychain-db"
+
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$name\""; then
+  echo "an $name identity already exists in the keychain; delete it first to make a new one" >&2
+  exit 1
+fi
+
+gh auth status >/dev/null
+gh api -X PUT "repos/$repo/environments/signing" \
+  --input - >/dev/null <<< '{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+for ref in 'main:branch' 'v*:tag'; do
+  gh api -X POST "repos/$repo/environments/signing/deployment-branch-policies" \
+    -f "name=${ref%%:*}" -f "type=${ref##*:}" >/dev/null 2>&1 || true   # fails when it exists already
+done
+# So a real failure (permissions, say) is not hidden: both policies must be listed.
+policies="$(gh api "repos/$repo/environments/signing/deployment-branch-policies" --jq '.branch_policies[].name')"
+for want in main 'v*'; do
+  grep -qxF -- "$want" <<< "$policies" || { echo "the signing environment lacks the deployment policy '$want'" >&2; exit 1; }
+done
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export P12_PASSWORD
+P12_PASSWORD="$(openssl rand -base64 24)"
+password="$P12_PASSWORD"
+
+cat > "$work/openssl.cnf" <<EOF
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = $name
+[ext]
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+basicConstraints = critical, CA:false
+EOF
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$work/openssl.cnf" \
+  -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
+# `-legacy`: macOS's `security import` reads only the old .p12 encryption.
+openssl pkcs12 -export -legacy -inkey "$work/key.pem" -in "$work/cert.pem" \
+  -name "$name" -passout env:P12_PASSWORD -out "$work/$name.p12"
+
+security import "$work/$name.p12" -k "$login" -P "$password" -T /usr/bin/codesign
+security add-trusted-cert -r trustRoot -p codeSign -k "$login" "$work/cert.pem"
+
+base64 < "$work/$name.p12" | tr -d '\n' | gh secret set SIGNING_CERTIFICATE_P12 --env signing --repo "$repo"
+printf '%s' "$password" | gh secret set SIGNING_CERTIFICATE_PASSWORD --env signing --repo "$repo"
+
+echo "made $name; secrets set on $repo's signing environment; the .p12 is deleted"
+security find-identity -v -p codesigning | grep "\"$name\""

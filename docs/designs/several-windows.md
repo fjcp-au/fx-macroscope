@@ -1,0 +1,397 @@
+# Several windows on one macrospace
+
+A macrospace open in more than one window: File › New Window, what each window keeps, and when the sessions end. The window itself (its colour, title, menus) is in [Windows and menus](windows-and-menus.md).
+
+Part of MACS's [functional design](../functional-design.md) and [technical design](../technical-design.md); fx-agents-arch's `docs/2026-12-02-windows-and-columns-design.md` (steps macs-19 to macs-21) is the design, and its `docs/2026-12-06-several-windows-design.md` (steps macs-18 to macs-22) lets any item show in any number of windows.
+
+
+## What it does
+
+- **File › New Window (⌃⌘N):** another window on the key window's macrospace.
+  - It starts at the list's root, with its opener's folders expanded and collapsed as they are there.
+  - With no window open, it does what Dock reopen does: an empty window comes forward, else a new one opens.
+- **Each window is its own:** its list root, selection, expanded folders, several-row selection, Back and Forward, columns and the selected audit entry.
+  - Selecting in one window never changes another.
+  - The sessions are shared.
+- **An agent is shown in one window at a time** (085219, back to macs-20; macs-17 had it in each window): a click in another window selects it there and shows a placeholder with Show Window; no window changes or jumps.
+  - Two windows showing one agent stay in step on its content only: each has its own selection, navigation and content panel.
+  - Macromail and the Audit trail are the same: each window draws its own.
+  - Open in New Window and Open Panel in New Window leave the window that showed the agent showing it.
+  - **One place in all windows** (085219; macs-18 gave each window its own): an agent has one place, in the window that shows it; opened in a column of another window, it moves there.
+  - **A file's attached agent too** (macs-20): each window may show it, in a column beside its own view of the file, or beside the file in its side panel.
+- **A viewer column sits in one window at a time** (153923, step 4b; `App/AppModel+ViewerOneWindow.swift`): two windows on one item both show its row, with one viewer of the file.
+  - The window in front holds it (`frontWindow`, set by `activate`).
+  - The other keeps the column, waiting in its `pending`, and draws the file's name only (`isViewerInAnotherWindow`).
+  - A window brought to the front takes the same viewer (`takeViewers`); nothing starts again.
+  - `placePending` opens no second viewer: the front window takes the one shown elsewhere, and any other waits.
+  - A closing window hands its viewers to a window waiting for them (`handOffViewers`).
+  - **Known limit:** a viewer parked with another item (not shown) doesn't count, so that file can have a second session until the item comes back.
+- **A shell shows in every window that shows it** (step macs-21 of the several-windows design): each window has a terminal view of its own.
+  - The first window to show it sizes it; the others draw it at that size, with Take Control.
+  - When that window closes, the next window showing it sizes it, unless the phone holds control: then the phone keeps it.
+  - Showing it in a window's side column takes it out of that window's main column only.
+- **An editor shows in every window that shows it** (macs-22): each window has a column of its own on the one document.
+  - The text and undo are shared (`EditorPeers`); each view has its own cursor and scroll.
+  - Within one window it has one view: shown again there, its column comes forward.
+  - A view's ✕ saves at once and closes that view alone; the last view's ✕ closes the editor.
+  - A view dropped in a window that shows the editor already joins the view there, and saves at once.
+  - Closing a window saves its editors; one another window shows stays open there.
+  - **Known limits:**
+    - Undo is shared only while both views live: a view that leaves (its ✕, Move to, or its window closed) clears the history in the others (`EditorPeers`).
+    - Closing the window that holds an editor's last view saves it but leaves it open with no view (hidden), as before macs-22, unless the file was open only for columns. Its ✕ closes it instead.
+    - The front kind (the file's Viewer or Editor tab, `ViewerSession.frontKind`) is still per file, shared by every window.
+    - View › Viewer and Editor (macs-10, [viewers and editors](viewers-and-editors.md)):
+      - **A row column flips for its item, in every window on it** (153923): `flipRowColumn` changes the column in the item's row, which every window on the item shares.
+      - **A file agent's column flips for the agent in every window:** `fileAgentViewers` is per agent, as `Placements.attached` is. The design says that window only; per window needs `attached` per window, left for later (the human's call).
+- **A session pane that draws in one window at a time** has one host view (`SessionPane.drawsInManyWindows` false).
+  - No real pane does since the old terminal renderer went (163131): `Session.Kind.shell`, `Session.Renderer`, `newShell`, `TerminalPane` and `HarnessTerminal` are gone. The one-host path stays, tested with a fake pane.
+  - A harness `terminal` session another client started is never attached (macs-20): no pane, no row.
+  - A click on one another window shows reveals it there: that window comes forward, and the clicked one is unchanged.
+  - Its list goes back to its own selection.
+  - Back and Forward to such a session reveal it too; the history still moves.
+  - The Pacer, Providers, Resuming, Location or a Services group free the session they cover: any window may show it.
+  - A session a window stops showing is free for any other.
+  - A click's reveal waits the double-click interval (macs-24), so a double-click can cancel it; a key's reveal is at once.
+  - A window whose selection is shown elsewhere (the store moved it there) says so, with Show in Its Window; never Start.
+- **A double-click** (macs-24), in the list or in Favourites:
+  - on a folder, makes it the root, as before
+  - on an agent or a file, opens a new window showing it alone, its navigation and favourites hidden
+  - the window it came from goes back to what it showed before the double-click's first click (to nothing, with no history)
+  - when it already showed the item before that click, it keeps it (macs-19)
+  - every other window that shows the item keeps showing it (macs-19)
+  - an item with one host (a one-place session) still leaves its old place, in whichever window that is, which goes back the same way
+  - on an item already alone in a window, brings that window forward
+- **Open in New Window** (the row menu, macs-24): on an agent or a file, as its double-click, but the window it came from keeps showing the item (macs-19): it opens another view.
+  - An item with one host still moves, as for a double-click.
+  - On a folder: a new window rooted there, its navigation shown, its favourites as in the opener.
+- **Open Panel in New Window** (102328; every ↗, File's item): the window's whole content panel in a new window, its navigation and favourites hidden (`openPanelInNewWindow(from:)`, [windows and menus](windows-and-menus.md)).
+  - The first window keeps its panel. It is always a new window.
+  - **The two share the item's row** (153923, `AppModel.layouts`): its columns, front and widths are the same in both.
+    - Closing a column in one closes it in both; adding one adds it to both.
+  - An item with one host moves to the new window, drawn once (`leavePlace`).
+  - A row column whose item has one host stays in the first window, drawn once (144003, the strip below).
+  - Test: `OpenPanelInNewWindowTests`.
+- **Opening a macrospace that is already open** brings its front-most window forward.
+- **Closing a window:**
+  - one of several closes alone, with no question; the sessions run on in the others
+  - the last one asks as before, and ends the sessions
+- **A session that ends** moves every window that showed it on, each by its own fallback.
+- **Sheets and dialogs** show in the window that asked for them, and go with it when it closes.
+- **Each window's own settings (macs-21):**
+  - the agents filter, and the View menu's Show or Hide Hidden Files and Show or Hide Services (item 133730)
+  - View › Hide Favourites, and View › Hide Navigation (⌃⌘S), which hides the navigation list
+  - a window with both hidden shows its detail column alone
+  - a new window starts with its opener's settings, but its navigation list shows
+- **Saved and restored (macs-22):** the macrospace's layout file keeps each window, front to back.
+  - Each keeps its frame, list root, selection (the focused row and the rows selected with it), expanded and collapsed folders, filter, hidden files, Show Services, both columns' hiding and both widths.
+  - It also keeps its strip's columns, left to right (macs-26): each column's item, in `WindowRecord.columns`.
+  - Launch opens them all again, stacked as they were.
+  - **The record is held until the agents are listed (macs-3, 142505):** the harness lists agents after its hello, so a window's columns and selection wait for it.
+    - `apply(_:)` keeps the record (`MacroWindow.heldRecord`) while a microspace it names an agent of has no listing (`packageListingApplied`), never "the first listing".
+    - Each microspace is waited for on its own. A microspace never listed keeps its window waiting, with a log line naming it.
+    - A record whose selection is a file or the audit trail also waits for the hello, so `pendingPlace` no longer holds a restored file.
+    - Each listing, and the hello, ask `settleHeldRecords` to restore the windows whose microspaces are all listed. It saves each window after, and logs how many columns it kept.
+    - **A held window still saves:** `saveWindowRecord` writes the held columns, selection and rows, and the rest (frame, widths, folders) as the window has it, so a move or resize is kept.
+    - **A click wins:** a selection in a waiting window drops the held record, and the window saves from then on.
+    - **A package the human opens** (`openPackage`) also drops it, before any listing can put the held selection back over his open.
+    - **A hello without agent packages** releases the record: the old store is read from disk.
+    - **A failed link** leaves the record held until a click or a relaunch, and logs the windows still held.
+    - An agent no longer listed is left out of the strip, with a log line, and its selection falls back to its microspace's row.
+  - **The layout key follows the listed stamp:** `layoutKey(of:)` reads the stamp the listing gave an agent (`listedStamp`), so an inactive agent has its key before it runs.
+  - **A close saves what it closed with:** `saveBeforeStop` saves the selection and the expanded folders in one save, before the agents stop, and records nothing after (074020).
+  - A window that showed nothing with its navigation hidden isn't opened again; one showing columns is.
+  - Every window gets its own width keeper, the later ones too.
+  - Not kept: Back and Forward, and the selected audit entry.
+  - A selected row that is gone at launch is left out.
+  - The first launch moves the one window's old settings into the file, then deletes them.
+- **Each on its monitor (macs-23):** a window opens again on the monitor it was on, at the same place on it.
+  - The same monitor moved in the arrangement: the window goes with it.
+  - A smaller monitor: the window shrinks to fit it.
+  - The monitor gone: the window is centred on the main screen, shrunk to fit.
+  - A window that was in full screen goes back into full screen once shown.
+- **Titles:** a second window on the same root has " (2)" after the root's path, a third " (3)" (045031: `fx-agents (2)`); the first stays plain.
+  - The Window menu lists windows by title, so each is told apart, under the macrospace's name.
+- **The quit check and the Dock menu** count each agent and each macrospace once, however many windows show them.
+- **Known limit (macs-20):** a transcript's link menus act on the key window.
+
+
+## How it is built
+
+- **`MacroWindow`** (`App/MacroWindow.swift`): one window's part of the model. `opening()` makes a new one from it, copying the folders, the column layouts, the filter, hidden files and `favouritesHidden`.
+- **The window's settings (macs-21):** `agentFilter`, `showsHiddenFiles`, `favouritesHidden` and `navigationHidden` are `MacroWindow`'s.
+  - `chooseAgentFilter` lands its change in the window it was made in.
+  - `MainSplitViewController` hides a column with `toggleFavourites()` or `toggleNavigation()`, then copies both columns' state into its `MacroWindow` (`keepHidden()`).
+  - The window's smallest size follows the columns shown (104631): `MainSplitViewController.updateMinimumSize()` sets `contentMinSize` to each shown left column's narrowest, a divider beside each, and the detail's narrowest.
+  - A hidden column adds nothing.
+  - It runs when a window is made, when a column is about to show, and in `keepHidden()`; it widens a window narrower than the new minimum.
+  - `SidebarWidthKeeper` puts back the window's own `favouritesHidden`, else the macrospace's last choice; it keeps no list width while the list is hidden or sliding.
+  - Since macs-22 it puts back the window's own widths first, and records each drag in the window's `navigationWidth` and `favouritesWidth`; it writes the settings too only before the layout file is attached (`writesSettings`).
+- **Each window's record (macs-22):** `LayoutFile.windows`, a list of `WindowRecord` (MacsModel), front to back.
+  - The file stays at version 1 (leadarch, 2 Dec): an older build ignores the `windows` key.
+  - So a rollback keeps the item layouts, but the sub windows are gone: they were moved into windows of their own (the "Saved sub windows migrate" bullet in [windows-and-menus.md](windows-and-menus.md)).
+  - A file without the key (`LayoutFile.hasWindowsKey` false) is one from before, so `attachLayouts` moves the old settings' window into it.
+  - `AppModel.windowRecord` reads the active window's; `apply(_:)` puts one back (`App/AppModel+WindowRecords.swift`).
+  - `observeWindowRecord` saves a window's record on each change to its own fields; `recordSelection` saves every window's (`saveWindowRecords`).
+  - A store change calls `recordSelection` only when the store's shape moved (`AppModel.storeShape`, 115118): the microspaces, each window's selection, and each session's place, state, conversation, folder and file. A title, an activity or progress saves nothing.
+  - `observePlaces` fires on any change to the selected session, but saves only when the place moved (115118).
+  - `recordsWindows`, set by `WindowManager.register`, stops the saves while quitting and once a window has closed.
+  - `MacroWindow.frame` follows the window's moves and resizes (`WindowManager.observe`); becoming key brings its record to the front.
+  - Since macs-23, `recordFrame(of:into:)` also keeps the monitor: `display` (its UUID, `CGDisplayCreateUUIDFromDisplayID`), `displayName` (for the log) and `relativeFrame` (the frame on that screen's visible frame).
+  - It runs when the window opens, moves, resizes or changes screen; never in full screen, where the frame to keep is the one it left.
+  - `fullScreen` is set on `willEnterFullScreen` and cleared on `didExitFullScreen`.
+  - `clearStaleFullScreen` clears a flag left set with the window not in full screen, then keeps the frame again.
+  - A failed entry has no notification: `WindowCloseGuard`, the window's delegate, passes `windowDidFailToEnterFullScreen` to it.
+  - Becoming key calls it too, for anything else that leaves the flag set.
+  - Closing one of several windows drops its record; quitting keeps them all.
+  - `restoreMacroWindows(of:)` (from `adoptFrame`): the first record goes to the open window, the rest open behind it, back to front (`spawnAnother` with `isKey` false); then the records take the new windows' ids.
+  - `placeWindow` puts each window back with `WindowPlacement.restore` (MacsModel), against `WindowManager.screens` (the screens attached now, main first).
+  - A record with no display (from before macs-23) is fitted onto a screen there is (`WindowPlacement.fit`).
+  - A record in full screen calls `toggleFullScreen` on the next main-queue turn.
+  - `attachLayouts` migrates a missing or version 1 file: `MacroSpaceSettings.legacyWindow(for:id:)` reads the old keys as the first record, and `removeLegacyWindow(for:)` deletes them once the file is written.
+  - Once the file is attached, `saveSidebarState` no longer writes the macrospace's sidebar keys; what is open inside a microspace stays in the settings, against the microspace.
+- **Titles:** `windowTitle` adds `windowNumber`, the window's place among the windows on the same root (`numberedTitle`).
+- **The model's windows** (`AppModel`):
+  - `macroWindows` lists them; `macroWindow` is the active one, always in the list. Both are `@ObservationIgnored private(set)`.
+  - `addWindow(from:)` makes a window from the opener, else the active one (`opening()`), wires it, and has the store track its selection.
+  - `removeWindow(_:)` needs another window left. It drops the store's selection and activates the next window.
+  - `activate(_:)` makes a window the active one; `WindowManager` calls it when a window becomes key.
+- **The selection is the window's:** `MicroSpaceStore` keeps one `SessionSelection` per window (`selections`); `selection` is the active one's.
+  - `store.selectedSessionID` reads and sets the active window's.
+  - `removeSession` moves on every selection that held the session (`selectionsHolding`).
+  - `onSelect` reveals in the selection's own window. While another window's `within` runs, it waits for the next main-queue turn.
+- **`within(_:_:)`** runs a body with a window active, then puts the active window back (`defer`), or the first window left when that one was removed meanwhile.
+  - It is synchronous only (`rethrows`), so it can't span an `await`.
+  - A nil window, or one already gone, just runs the body.
+  - A nested call for another window is a debug assertion failure.
+- **Views:**
+  - each SwiftUI view that reads the model takes `@Environment(MacroWindow.self)` and wraps its body in `model.within(window)`
+  - a lazy child (a `List`, `ForEach` or `LazyVStack` row) wraps its own reads, never relying on its parent's
+  - so does a `GeometryReader`'s content, and a closure a layout view runs in one (`ItemRowView`'s `conversation`): it runs at layout, after the body's `within` has ended (002410: a second window's deck took the active window's view of a shared agent, and the two windows flickered)
+  - every action, `Binding` get and set, menu closure and drop handler captures its window and wraps its call
+  - AppKit views and controllers keep their `macroWindow` (an init parameter) and wrap each callback
+  - so a click in a window that isn't key yet, or a binding set later, acts on its own window
+- **Placements** (`App/AppModel+Placements.swift`, macs-20): `AppModel.placements`, MacsModel's `Placements`, records what each window's side panel (today's detail column) shows, under the window's `MacroWindow.id`.
+  - `placed(_:)` keys an agent by its stamp (`ItemKey.agent`), as the saved layouts do; never by a session id.
+  - A new agent with no stamp yet is keyed `ItemKey.newAgent(session:)`; when its stamp arrives, `rekeyNewAgents()` (from `storeChanged`) has `Placements.rekey` swap the key in place, so it keeps its place.
+  - So every `Placed` for an agent comes from `placed(_:)`: `LayoutFile`'s keys carry real stamps.
+  - `sidePanelItem` is what the active window shows: a session, Macromail, the Audit trail, the Pacer, Providers or a viewer.
+  - **One place per window** (macs-18): `Placements.show` moves an item with one place only within the target's window (`place(of:in:)`); in another window it gets a view of its own. `goBack`, `rekey` and `replace(showing:with:)` check the window's own places, and `detach` leaves the file's view beside the agent in each window.
+  - **One host:** `hasOneHost(_:)` is an item with one place that can't draw in several windows (only a session whose pane draws in one window, since macs-22; no real pane since 163131). Such an item keeps one place across every window: callers pass `oneHost:` to `show`, `placeSidePanel` included. Shown with `oneHost`, it also leaves every other window's side panel past, so Back there can't show it in a second window.
+  - **A view moved to a window that shows its item already** (`Placements.move`, macs-22): an item with one place joins the view there. The moved view closes, and the one there is revealed.
+  - `placeSidePanel()` records it, from every select… function and from `observePlaces`' change. An item another window shows gets a place here too; one with one host placed elsewhere leaves this side panel empty.
+  - `select(_:)`, `selectMacromail()` and `selectAudit()` first call `revealElsewhere`: an item with one host shown in another window activates that window and brings it forward (`bringWindowForward`, `WindowManager`'s).
+  - `drawsInManyWindows(_:)` (macs-17) is true for an agent shown as a transcript, a file's attached agent included (macs-20), Macromail, the Audit trail and a file's editor (macs-22): `windowShowing(elsewhere:)` never finds them, so they never reveal.
+  - `deckHolds(_:)` is true for the panes placed in the active window's side panel; the first window also holds those placed nowhere; a transcript pane is also held by every window that selects it.
+  - A `SessionPane` draws in one window by default (`view`). `drawsInManyWindows` is true only for a pane that draws in many (Macromail, the Audit trail, an editor); an agent's `ProtocolPane` is false (085219), so it has one view, in one window. `PaneDeck` and `ColumnPaneContainer` pass their window's id.
+  - **A shell's terminal view per window** (macs-21): `ShellTerminal.hostView(in:)` makes one for each window, keyed by `WindowPanels.id`; each new view replays the shell's log. `ShellTerminalHost` takes its window's (`MainShellView` and `RowShellView` pass it); its window is never nil.
+    - A file agent's column passes `MainShellView` no panels (no pop-out, no main-column shell), so it keys the view by the window it is drawn in (`hostWindow(panels:in:)`, the `MacroWindow` from the environment). `removeWindow` drops the closed window's views of every agent's shells, a file agent's too (`FolderShells.dropViews(in:)`); a closed shell drops all of its views.
+    - **Sizing:** `ShellTerminal.owner` sizes the shell while the Mac controls it: the first view on screen (`layOut`, `viewSized`), or the one that took control. Other views follow at its size (`.otherWindow`).
+    - **Its window closes:** the owner unregisters, and the next view on screen takes over. While the phone controls it, no view sizes it, and every view follows (`.anotherWatcher`).
+    - `put` and `showInSideColumn` act on one window's panels only: another window showing the shell keeps it.
+  - Each view has its own shown state: a holder (a deck, a column) calls `setShown(_:view:by:)` as it shows, hides or lets go of a view, and `PaneVisibility.isShown(_:)` answers per view. The deck remembers what it held, so a pane that leaves it is told. A hidden view does no work and never takes the shell's terminal view.
+  - Each view has its own window's panels (002410): a holder hands them to the view it holds (`ProtocolPane.setWindowPanels(_:for:)`), and `FolderPaneView.windowPanels` keeps them. The first window's view also keeps them on the pane (`windowPanels`, what `AgentPanels.folder(_:)` reads).
+    - Kept on the pane alone, two windows' decks overwrote each other's on every update. SwiftUI observes what a deck's update reads, so each write made the other window's deck update again: both windows redrew without end and flickered blank.
+    - `viewDidEmbed(in:)` reads the panels of the window the view was embedded in.
+  - `AppModel.drawsInManyWindows(session:)` asks the pane, or, before it has one, the session's renderer.
+  - Known limits:
+    - a pane's front tab and arrangement (`PanelFront`) are shared by its windows;
+    - `focusFront` moves the keyboard in the first window's view only;
+    - each view saves the transcript's reading place as it closes, so the last view to close sets it.
+  - `deckPanes` and `selectedDeckPane` (for `deckSelection` and `ContentView`) follow it.
+  - `selectionShownElsewhere` gives `ContentView` its placeholder; `revealSelection()` is its button.
+  - `ListNavigatorController` re-applies its window's selection when a click moved the active window, or while a click's reveal waits.
+- **Click and double-click** (`App/AppModel+DoubleClick.swift`, macs-24):
+  - The list and Favourites run a mouse click's selection in `selectByClick` (`isClick` reads the current event).
+  - Then `revealElsewhere` calls `revealAfterClick`: a task that waits `revealDelay` (`NSEvent.doubleClickInterval`) before it reveals. `pendingReveal` holds it.
+  - `doubleClickListRow` and `doubleClickFavourite` cancel it first. A folder goes to `openListRow` or `setListRoot`; an agent or a file to `openInNewMacroWindow`.
+  - The list calls `doubleClickListRow` from its outline's `doubleAction`. Favourites calls `doubleClickFavourite` from its SwiftUI list's `primaryAction` (`contextMenu(forSelectionType:menu:primaryAction:)`), so Return on a selected favourite does the same.
+  - **No tap gesture on a Favourites row:** `primaryAction` gives Return too.
+    - **Under the macOS 15 SDK** a row's `TapGesture(count: 2)` swallowed every single click (item 20261205002209).
+    - **Under the macOS 27 SDK,** which the app and the test runner both link, it doesn't (macs-26, `OutsideFavouriteClickTests`).
+    - **It never sees a double-click either:** the list keeps it, so a double-click needs `primaryAction`.
+  - `openInNewMacroWindow(_:from:)` takes a `NewWindowItem`. It brings forward a window that shows the item alone (`windowAlone`), else makes one with `addWindow(from:)`.
+  - For an agent or a file it sets `navigationHidden` and `favouritesHidden`, and shows the item within the new window (`showAlone`).
+  - It opens another view (macs-19): the item stays in every window that shows it.
+  - `leavingOpener` (a double-click, a link's original, a shell header's Open in New Window) puts the opener back when its side panel shows the item (`putBack`). The row menu's Open in New Window leaves it.
+  - A double-click passes it only when its first click put the item in the opener's side panel (`firstClickShowed`). `selectByClick` records what each click showed, and when (`lastClick`); a click older than the double-click interval doesn't count.
+  - An item with one host (`hasOneHost`, a one-place session) moves there (`leavePlace`).
+  - `spawnWindow` (`WindowManager`'s, as `spawnAnother`) makes it a real window.
+  - Called within a window (a menu item), it runs on the main queue's next turn, since `addWindow` can't run inside a `within`.
+  - `addWindow` records the window; `removeWindow` drops its places (`closeWindow`), and its agents run on.
+- **The column strip** (`App/AppModel+ColumnStrip.swift`, macs-25, 084224): each window's columns of other items, each an agent or a file, placed through `placements`.
+  - Since 153923 it is the store of the selected item's row, which draws them ([agent panels](agent-panels.md), the item's row).
+  - `stripColumns` is the active window's columns; `columnContent` looks each item up (an agent and its pane, a file's first session, or gone).
+  - `openInColumn(_:)` adds a column at the end. Open in Content Panel (macs-7, from the row menu and File) calls it only when no column of the window shows the item yet; otherwise that column comes forward.
+  - **The content tree decides where a column sits** (050702, [windows and menus](windows-and-menus.md), the content tree); the strip is only its store of other items' columns, and the window's slots (`WindowPanels`) only the store of live shells and viewers until the follow-up item removes them.
+  - **The strip is the selected item's row** (153923, `App/AppModel+RowStrip.swift`): the row is the truth, and the strip holds its `.item` columns while the item is selected.
+    - `loadStrip` swaps the selected item's columns in, with their widths and front. `MacroWindow.stripItem` names the item loaded.
+    - `writeStripToRow` writes each change back (`stripsChanged`, from `placements`' `didSet`). Another window on the same item loads the row again.
+    - **A column whose item has one host draws in one window** (144003, `isHostedElsewhere`): a window loading the row leaves it out of its strip while another window shows it, and its writes keep it in the row.
+    - `stripsChanged` runs again from inside itself, and stops after one more pass: `loadStrip` clears `stripItem` first, and the second write finds nothing to change.
+    - A column of an unselected row that shows a file opens the file again when the row is selected (`openColumnFiles`). A file that has gone drops its columns.
+  - **The editor in front of a row saves when it leaves the front** (`leaveRowFrontEditor`, per window): another column to the front, another item selected, or the agent shown beside its file.
+    - It saves in Columns too, where the editor stays on screen: an extra save, and harmless.
+    - A flip to the viewer saves it once (`saveLeftEditor`): the windows showing the flipped row forget it in front. A window showing another item's row keeps it, and saves when it leaves there.
+  - **Known limits:**
+    - `openInColumn` does nothing for a new agent with no stamp yet: it has no row until its stamp comes.
+    - A row edit puts the row's shells and viewers into the active window's slots only (`applyRowToSlots`). Another window on the same item doesn't take them yet.
+  - **A viewer has any number of views** (macs-28): each column of a file's viewer is a view of the file's one session, and the side panel keeps its own view beside them.
+  - A file's column draws its viewer or editor alone (`ViewerPaneView`, `EditorPaneView`): the attached agent stays in the side panel's `FileSessionPaneView`, in the one window that shows it (`AgentPaneBody`); another window shows the placeholder.
+  - **An attached agent's column** (macs-30) draws its transcript beside one view of its file (`ColumnContent.fileAgent`, `FileSessionPaneView`'s `agent`), as the side panel does.
+  - That view counts as the file's (`Placements.fileView(at:)`); the file opens for it when closed, marked `columnOnly`.
+  - `syncAttachedFiles` tells `Placements` each agent's file from the store. A detach leaves the view as a column of its own, right of the agent's.
+  - A store change runs it only when the store's shape moved, as for the window records (115118).
+  - The side panel's view of the file then draws no agent: `attachedAgent(beside:)` skips one in a column of the same window (`isInColumn`, the active window's places), so the window has one composer for it.
+  - **In several windows** (macs-20): each window has its own place for the agent. `columnContent(_:in:)` and `fileAgentView(_:in:)` take the column's window, so each column draws its own window's view of the file. Another window's column doesn't keep the agent from a side panel's file.
+  - **The view** (`attachedKind`): an editor already open on the file, else the viewer, whatever the file (macs-9: every file opens in a viewer first).
+  - **Its file is let go when nothing shows it, in any window** (`letGoOfUnshownFile`, which counts every window's places): at the agent column's ✕, at its window's close (`removeWindow` reads the file views first), and at a re-attach to another file (`syncAttachedFiles`, the old file).
+  - **An agent or an editor has one place in a window:** one already in a column of this window is brought forward (`MacroWindow.bringColumnForward`): its column of the row comes to the front.
+  - Such an item in this window's side panel moves to the column. One in another window gets a column here too (macs-18, an editor since macs-22); one with one host there moves here.
+  - **Restored columns:** `restoreColumns` brings an agent or an editor back once per window; one with one host comes back only where no window has placed it.
+  - `viewer(placed:)` finds the session of a viewer's or an editor's item, by its kind.
+  - `openFileInColumn(url:)` opens a file row's viewer unselected, then its column. A file's item is `.editor` when its front kind is the editor.
+  - **A file opened only for a column** (not open before) is marked `ViewerSession.columnOnly`. `isColumnOnly` is true when every session of the file has the mark.
+  - Such a file has no open row: `sidebarViewers` leaves it out, so its plain row stays. `selectViewer` (a click on its row) clears the mark, and the row then holds the session.
+  - `closeColumn(_:)` is the ✕: the item leaves the strip. An agent runs on (`Placements.closeColumns(of:)` drops an item's columns alone).
+  - **An editor's column ✕ closes the editor** (macs-29, `closeEditorColumn`): the harness saves before it stops. The file's viewer stays, unless the file was open only for columns and is shown nowhere now.
+  - With a merge waiting it asks first, as the row's ✕ does: `closingEditorColumn` holds the column, and `finishClosingEditor` closes only the editor and that column.
+  - **A column-only file's last view closed lets go of its session** (`letGoOfUnshownFile`): its last column's ✕, or its window closed (`removeWindow`, over what `closeWindow` returns).
+  - It lets go once no side panel or column of any window shows the file. A file with a row is never let go here: Close on the row closes it.
+  - An attached agent doesn't keep it (103935): a file runs no agent of its own, and the agent runs on, still attached.
+  - An editor opened only for columns is let go too, saving as its ✕ does (macs-30); one with a merge waiting stays, since that needs the closing question.
+  - The side panel's let-go comes with the tree step.
+  - **The phone's view is kept:** a file session's close (`WindowHarness.close`, `closesUnlessWatched`) asks the harness for its watchers. With macs alone it stops; with another client (the phone) it detaches, and the window lets go of it for good (`letGo`), so it isn't picked up again.
+  - The Bin's editor stop is a stop whoever watches (`stopForEveryone`): the editor must save and end before its file goes.
+  - `removeViewer` calls `forgetFileColumns`: a file's last session going drops its columns, and a viewer going drops the viewer's columns while an editor of the file stays.
+  - `deckHolds` is false for an agent in a column: `ColumnPaneHost` mounts its pane's view in the column instead.
+  - `ContentView`'s `DetailView` lays out the side panel (`SidePanelView`, its own view), which draws the item's row.
+  - **The dividers** (item 043519): one between each two of the row's columns, each a 9 pt gap with its line ([windows and menus](windows-and-menus.md), the grab zones).
+    - A drag resizes the column with a kept width beside it. The width is kept in the row, and saved with it ([agent panels](agent-panels.md), the item's row).
+    - A double-click gives the row's columns equal widths (item 044341; [windows and menus](windows-and-menus.md), the double-click on a divider).
+  - `placeSidePanel` never moves an agent or an editor out of a column of this window. It leaves the side panel empty and reveals the column; `ContentView` shows "This item is shown in a column." with Show Column (`sidePanelColumn`, from `columnInsteadOfSidePanel`).
+- **One editor per file** (macs-29, 084224), **one view of it in each window** (macs-22): a file's editor has one place in a window, and each window draws its own view.
+  - **Edit on a viewer** (`editViewer(_:)`): the file's editor is revealed where it has a column in this window; else the side panel flips to it in place (`flipPanelToEditor`, below). An attached agent's column offers no Edit (`ColumnContent.offersEdit`).
+  - **Edit in a file's menu** (`RowCommand.edit`, `editFile(_:at:)`, on a text file's row or an open file's, where an editor can open it): the editor in a new column at the end of the strip, at the link's line if any. It replaces Open in Editor in row and link menus, and File › Edit is the same (`openSelection(as: .editor)`, `editFile(path:in:)`): an editor never goes in a side panel.
+  - **Every other way in places it too:** `openEditor(path:in:)` with its default `selecting` opens in a new column at the end of the strip, or reveals one (`showOpenEditor`, through `openInColumn`). So do the side panel viewer's Edit, a transcript's links and lines, and the Finder service. Only `selecting: false` leaves the place to its caller.
+  - **A file open only for columns stays so:** its new editor gets `columnOnly` too, so the file gets no row.
+  - **An editor already in a column of this window is revealed** there; another window gets a column of its own (macs-22): a second Edit, the side panel's Edit button, `openEditor` (`showOpenEditor`). A hidden one (below) gets a new column.
+  - **The side panel draws an editor only flipped in place** (macs-30, 122511): it shows the file's viewer (`sidePanelFiles`); Edit on a file shown alone flips its front kind to the editor there (`flipPanelToEditor`, `isPanelEditor`: an editor with no column in any window and `shownInPanel`, set only by that flip and cleared when the editor gains any place, such as a column or an attached agent's column (`releasePanelEditorsWithAPlace`, on every change of `placements`), or the panel flips back; a selection, a tab click or a lost last place never make one, so an editor that loses its last place is hidden), and View flips back, saving first (an editor that closes saves as it closes, one that stays hidden saves at the flip); while a merge waits the flip back is refused (Viewer greyed, ⌥-click does nothing), as the merge needs the editor's view. A file whose editor has a column anywhere keeps the column behaviour. Selecting a file with only an editor opens its viewer there (`giveSidePanelViewer`), which leaves a panel editor alone.
+  - **A scratch note is the exception:** it has no viewer, so its editor gets a column of its own, and a click on its row reveals that column (`selectViewer`).
+  - **Taking a column turns the side panel to the View tab** (`editorTookColumn`); `fileItem` gives the viewer, never an editor placed aside.
+  - **Its column's ✕ saves and closes it** (`closeEditorColumn`), and the viewer stays.
+  - **With a view left in another window** (`editorHasOtherView`), the ✕ saves at once and closes that column alone (`closeEditorView`, `saveNow`). The harness's autosave waits a second, so `saveNow` sends the save itself. So does `removeWindow`, for each editor its window showed.
+  - **Unless it holds the file's row and agent** (`keepsEditor`): it opened first, from the list or a link. Then it is hidden (`hideEditor`): the column goes, and the session, its row and agent stay. A file open only for columns, its agent not live, closes its editor.
+  - **An editor with no place is hidden** (macs-30, `isHidden`) unless it is the panel editor (122511): there is no flag to keep in step. It is the one case of a session with no view. It stays watched, so the harness still saves its edits. The side panel leaves it out (`sidePanelFiles`, `frontViewer`, `fileItem`).
+  - **An agent's editor** (one the file's agent opened, beside the viewer) has no place of its own: it is the agent's view in the agent's column, else hidden.
+  - **A hidden editor closes when its agent sleeps** (`closeHiddenEditors`, from the viewer's summary), unless it holds the file's row or has a merge waiting; the file's viewer goes too when nothing shows it.
+  - **A click on its file's row shows a viewer in the side panel,** as for any file, opened then if the file has none (`giveSidePanelViewer`); so does the ✕ itself, when the file's row is selected.
+  - **Edit shows it again** in a new column (`editorTookColumn`).
+  - **The file agent's editor cursor** goes to the harness only while the editor is in a column (`ownFileContext`).
+  - **The phone's reader banner** stays as it is while the editor is hidden (arch's call).
+  - **The sizes** are the row's since 153923 (`ItemRowLayout`): a column with no kept width shares the room, each at least 220 points (the conversation 280).
+  - **The spill (macs-26):** the item's row spills the columns that don't fit into tabs ([agent panels](agent-panels.md), the item's row).
+    - An agent in a tab behind is hidden (`ColumnPaneContainer.adopt(_:shown:)`), so AppKit moves the keyboard off it. Brought to the front, it takes the keyboard.
+    - Every column keeps one place in the view tree, so an agent's view survives moving between a column and a tab.
+  - **One header per column** (044915): the content's header is the column's; the row draws none over it.
+    - The row column sets it: `RowColumnView.itemColumn` builds the column's `ColumnChrome` (its `Showing`, from the item's strip column; the row's close; its window) and hands it to `ColumnContentBody`. It passes it to `ColumnPaneHost` for an agent, and sets the `columnChrome` environment value for a file's and an attached agent's panes.
+    - None is built for a tab or a pinned column.
+    - A row column draws its own `ColumnHeader`, with the drag handle on its title (`ColumnDragHandle`), only where the content shows no header that takes the chrome (`RowColumnLook.ownsHeader`, read from the agent's `AgentPanels`): an agent not running, a file opening, a fresh agent, gone; a running agent in Tabs or under a shell in its main column; an attached agent in Tabs.
+    - A viewer's and an editor's `FileColumnHeaderView` take the chrome through their representables: the ✕ (when the owner gives none, so a viewer's Edit stays) and a `ColumnDragHandleView` over the name.
+    - A running agent's `PaneHeaderView` takes it through `ColumnPaneContainer.adopt(_:shown:windowID:chrome:)` and `FolderPaneView.columnChrome`: a ✕ before the icon, on hover, and the drag handle; `release()` takes it back.
+    - An attached agent's column: its `ConversationColumnHeader` takes it; the file's header beside it takes it only while the transcript is hidden or a shell covers it.
+  - **The close on the left** (044633): every column header puts its ✕ first, before the icon, as a tab does; the pop-out stays at the right.
+    - It sits where a tab's ✕ does (`ColumnHeaderLook.closeX`, 12 pt in; `closeSize`, 14 pt: `TabBarLook`'s inset and size), so it lines up when the column becomes a tab.
+    - It shows on hover; its room is kept while it is clear, so the name never moves.
+    - `ColumnHeader` places it in its own slot (`ColumnHeaderSlots`, `.close`); the AppKit headers in a `ColumnHeaderCloseSlot`.
+  - **The row's tabs** (menus redesign, macs-24; 153923): in Tabs, each column of the item's row is a tab of its one bar, the conversation's included ([agent panels](agent-panels.md), the item's row).
+    - Open in Content Panel brings the new column forward (`MacroWindow.bringColumnForward`, `onBringColumnForward`, `stripColumnForward`): it becomes the row's front and the window's active column.
+    - A tab closed in front gives the front to the tab on its left ([windows and menus](windows-and-menus.md), Close Column).
+  - **Saved with the window (macs-26):** `columnsToSave` writes the active window's columns into its record, each by a name that outlives a relaunch (`savedItem`).
+    - A new agent with no stamp yet is saved as a fresh agent (`ItemKey.freshAgent`, macs-33): its microspace and its folder, relative to the root. One whose session has gone is left out.
+    - `restoreColumns(_:)` puts them back at launch, before the selection: an agent's first place wins, and an item that is gone is left out. Each of a file's viewer columns comes back, as a viewer has any number of views.
+    - `restoreMacroWindows` opens every record that isn't empty and hidden: an agent or an editor two records place comes back in each (macs-18, macs-22).
+    - A file's column shows "Opening" (`ColumnContent.opening`) until the harness offers viewers; then `openColumnFiles` opens its viewer, or drops the column if the file has gone.
+    - A file not open before opens only for its columns (`columnOnly`): no open row, and its last column's ✕ lets it go.
+    - With no harness that offers viewers, a file's column stays at "Opens once its harness is ready." until its ✕ clears it.
+    - A selected file waits the same way (item 133304): the detail column shows its name and "Opening…" until the harness offers viewers, then its viewer; [the navigation column](navigation-column.md) has the rules (`settlePendingFiles`).
+    - An editor's column comes back as its editor's (macs-33). A harness that starts no editors gets the file's viewer in that column instead (`rekey`).
+    - Only editors shown in columns come back. A hidden one (its ✕ saved and hid it) doesn't: its row comes back as rows do, and launch starts no agent for it.
+    - A fresh agent comes back as a placeholder while its folder is there: "New Agent", its folder, "Not started", and Start. Start (`startFreshAgent`) starts an agent in that folder, which takes the same column (`Placements.replace(showing:with:)`).
+    - The saved front tab comes back in front.
+    - At quit, every editor with unsaved edits saves first (`saveEditors`, from `shutDown`), as the autosave waits a second after the last edit.
+  - **Placing (macs-27, `App/AppModel+Placing.swift`):** what a drop places.
+    - Move to ▸ (macs-27) went in macs-8, with `AppModel+MoveTo.swift`; a column header's right-click is Close Column and Close Other Columns ([windows and menus](windows-and-menus.md)).
+    - A drop on the selected item's row puts the item in a column there, at the drop's index (`placeInRow`); in a window with no row, in its side panel (`placeInSidePanel`).
+    - **Move to New Window (macs-31)** placed one item alone in a new window; it went in 102328, with `moveAlone`, for Open Panel in New Window.
+    - **What moves** (`MoveSubject`): a header moves its view, which keeps its id. A row moves its agent's item, or its file's (opened only for the column when it isn't open, `openForColumn`).
+    - An item with one place (an agent, an editor) leaves its old place, in any window (`putBack`). In a window that shows it already, it joins that view (macs-22). A file's viewer, shown in any number of places, gets a new view.
+    - A row's subject moves the active window's place of it, else another window's (`currentPlace`, macs-18).
+  - **Drops on the row and the side panel (macs-27, `App/AppModel+ColumnDrops.swift`, `Views/ColumnDropView.swift`):** the detail's root view (`ColumnDropView`, under `DetailContainerController`) takes the drops.
+    - **The private type** (`ListDragItem`): a navigation row, or a column's header (`Views/ColumnDragHandle.swift`, over the header's title).
+    - It names its macrospace by `dragMacrospace`: the root's path, or the anonymous macrospace's key, so an anonymous window drags within itself too.
+    - A header's drag carries its view's id (`showing`) and nothing else: never a file URL, so nothing moves on disk. It offers a move within the app alone.
+    - Any agent's row drags, working or not. A file agent's row places its file's viewer, with no detach sheet.
+    - **Refused, with the no-drop cursor:** another macrospace's drag, a folder's row, a row the strip can't show (Macromail, a microspace, a shell), several rows, and an agent in an agent window of its own.
+    - **A Finder file URL** dropped on the row opens a viewer column, when the file is in this macrospace and a viewer can open it (`canOpenViewer`). Any other file URL is refused.
+    - A file's row or a Finder file dropped on the row is the row's own viewer column, as Open in Column shows it (`showInRow`): no list session opens for it. One the row has already moves to the drop's index.
+    - **Where it lands** (`AppModel.dropSpot`, item 153923): the selected item's row, laid out as `ItemRowView` draws it (`ItemRowLayout.frames`).
+    - The drop's index counts every column of the row: the conversation, Tool Calls, the shell and the viewers.
+    - On a column, it lands before it (its left half) or after it (its right half); on the spilled tabs' host, or in Tabs, before the first tab or after the last.
+    - The divider's gap belongs to the column on its right.
+    - **An item with a content tree** (050702; `dropSpot(at:size:)`, `ContentTreeLayout.dropEdge`) takes the drop on a leaf's edge instead: the outer quarter of the leaf's width, else of its height.
+      - The left and right edges win in a corner.
+      - The drop splits that leaf, with the dropped content in a new leaf on that side (`splitLeaf`).
+      - The middle of a leaf takes nothing: the no-drop cursor shows.
+      - An item with no tree keeps the row's spots above.
+    - A window with no selected item takes the drop in its side panel.
+    - The selected item dropped on its own row is refused.
+    - A terminal registered for file URLs takes a Finder drop over it first: AppKit gives a drop to the deepest view that takes it.
+  - Not yet: slot tabs in an agent's column.
+- **Model code that clears a selection** (a forgotten orphan, a deleted conversation, a new audit filter) clears it in every window.
+- **Sheets:** the model has one sheet owner, `sheetWindow` (`ownSheet`).
+  - the first sheet or alert to come up takes the active window as owner; one that follows while another is up keeps that owner
+  - the owner clears when every sheet and alert is gone
+  - `showsSheets(in:)` shows sheets only in the owner; `removeWindow` hands ownership to a window that stays
+- **The menus' state** (`menuState`) is the key window's.
+  - a store change refreshes it on the main queue's next turn (`refreshMenuState`): the change has landed by then, and no other window's `within` is running
+  - `addWindow` and `removeWindow` re-track the store, so every window's selection wakes it (`observeStore`)
+- **Saved layouts are the active window's:** `flushLayouts` saves the active window's layouts, so the last window to save wins.
+- **`WindowManager`:**
+  - `WindowEntry` holds the window, its model and its `MacroWindow`; a model has one entry per window, and `models` lists each once
+  - `newWindowOnMacroSpace()` is ⌃⌘N: `addWindow()` on the key window's model, then `spawnAnother`; with no entries, or the key window empty, `openWindow()`
+  - `frontEntry(of:)` finds a model's front-most window: the key one, else the highest on screen
+  - `unregister(model:_:)` closes one of several windows alone; the last one calls `shutDown(.windowClose)`
+  - `mayCloseWindow` asks nothing for one of several
+  - the quit check's names and the Dock menu's recent agents come from `models`, so each once
+- **The menus** act on the key window's model and its active window.
+- **Tests:** `MacroWindowsTests`: two windows on one model, each showing and changing only its own selection and folders; a binding set on the window that isn't key; a real list made for the window that isn't key, clicked and disclosed; observation woken only by its own window; `within` after a throw and after its window closed; the menus' state; the fallback per window; the audit selection; one sheet owner; ⌃⌘N with no window, on the empty window and on a macrospace; closing one of two windows, then the last; each window's filter and hidden files, a chosen filter landing in its own window, and the " (2)" titles; a record per window, a closed one's dropped; the saved windows opening again, an empty hidden one left shut; a window's monitor kept in its record; a window's frame keeping the monitor it is on, not while the full-screen flag is set, until a stale flag is cleared.
+  - `OutsideWindowMonitorTests` (macs-23): a real window's monitor kept when it opens and moves, and put back at its monitor's origin plus the relative frame; a failed full-screen entry, called on the window's delegate, clearing the flag.
+  - `WindowPlacementTests` (macs-23): the same monitor moved in the arrangement, the monitor gone, a smaller monitor, a record with no monitor, and the screen holding most of a window.
+  - `LayoutFileTests` and `LegacyWindowTests`: the records' round trip (with the monitor, full screen and the columns), lenient reading (an unknown column dropped) and order; the first record placing an agent keeping it; the old keys read and deleted. `AttachLayoutsTests`: the migration from no file and from a version 1 file.
+  - `FavouritesKeeperTests`: each window's own Favourites, Hide Navigation in one window alone, and a hidden list's width kept.
+  - `OutsideTwoWindowsFlickerTests` (002410): an agent opened in a second real window by Open in New Window, each window keeping its own view of it whichever is active, as the transcript updates.
+  - `PlacementsTests` and `PlacementsAcrossWindowsTests`: a new agent re-keyed to its stamp in place; `ResumeQuitTests` and `DockMenuTests`: each agent once with two windows.
+  - `DoubleClickTests`: a click's reveal waits, a key's doesn't; a double-click cancels it and opens the one-place session alone; a double-clicked agent opens alone and the other window keeps it; a click then a double-click in one window puts the opener back, for an agent and a file; a double-click on the row the opener already shows leaves it there; a file and a file's agent open alone, the opener keeping its file; Open in New Window leaves the opener on the agent as a placeholder, and moves a one-place session; a favourite's double-click on an agent, a folder and a file (alone, its row not listed); an item alone comes forward; a folder's double-click and Open in New Window; a call within a window waits; the row menu's item.
+  - `ColumnStripTests`: an agent moved from the side panel to a column and out of the deck; a new column at the end; a second open revealing; selecting a column's agent revealing it; the ✕ keeping the agent running; an agent row's Open in New Column; the layout fitting, narrowing, spilling and keeping one column; the front tab; columns saved and put back in order, the first place winning, a file's two columns both back, a gone item left out, a new agent not saved, an editor back as its viewer, a file waiting for viewers and opening only for its columns, a file that has gone dropped (viewer and editor); an agent in a tab behind hidden and given the keyboard only when shown. `RowMenuLinkContextTests`: a file's column, and closing the file dropping it.
+  - `ViewerColumnViewsTests` (macs-28): each open a new view of one session; the side panel's view kept beside a column; one of two views closed keeping the file; the last view closed stopping a column-only file macs alone watches, and detaching from one the phone watches, without taking it back; a column-only file with no open row until a click; a file with a row kept at its last column's ✕ and when replaced in the side panel; a column-only file let go when its window closes; one let go though a live agent is attached (103935); an editor's ✕ closing it; a viewer's column dropped with its session while the editor stays.
+  - `OneHeaderTests` (044915): the strip's own header only over what has none, an agent in Tabs or under a shell and a file agent in Tabs included; a file's and an agent's header taking the chrome, none in a tab; a column handing an agent's view its chrome and taking it back. `OutsideOneHeaderTests`: a file's column and an agent's, each with one header at its top, whose drag and close are the column's.
+  - `ColumnDropsTests` (macs-27): where a drop lands (an empty strip's band, a column's halves, the spilled tabs); a row's and a header's drop, the header's carrying the private type alone; the refused drops; a row dropped first; a Finder file in the macrospace opening a viewer column at its spot, one outside or that no viewer opens refused; a file agent's row placing its file's viewer, and opening a closed file for its column; a closed file's row opened for its column and let go when it closes; an anonymous window's header drag; a header dropped in another window keeping its view, and on the side panel; a column moved alone into a new window, or into the window already showing it alone; an older private type read.
+  - `EditorColumnTests` (macs-29): Edit on a viewer's column opening the editor right of it, keeping the selection and the tab; a column-only file's editor getting no row; a second Edit, the side panel's Edit and `openEditor` revealing the column in its window; another window getting a view of its own, its ✕ saving at once and leaving the first window's, a closed window saving its editor, and a view dropped in the other window joining its view and saving (macs-22); the side panel never showing an editor, never bringing one to its front, and opening an editor-only file's viewer when the file is selected (macs-30); the file menu's Edit, offered only for text, opening a column and keeping an open file's row; Edit from another file's column opening no editor; the editor column's ✕ closing the editor and keeping the viewer, but hiding an editor that holds the file's row and agent, its row's click then showing a viewer and Edit showing it again; a waiting merge asking first, Cancel keeping it.
+  - `AttachedAgentTests` (macs-30): an attached agent's column counting as its file's view, the side panel's view drawing no agent; a detach leaving the view as a column; the ✕, the window's close and a re-attach letting go of a file opened only for it, an editor too; a code file's column showing a viewer, and the open one when there is one (macs-9), and an open editor winning over a file's viewer; a column in each window, the file let go only when the last closes, and a column in one window leaving the agent beside the file in another (macs-20).
+  - `HarnessMailTests`: a harness terminal another client started is never attached (macs-20).
+  - `PlacementsTests`: an item's columns closed, its side panels kept; Back skipping an item with one host that another window shows (macs-18); a view moved to a window showing it already joining that view, an editor revealed in its window and placed in another, and a file agent holding the editor in each window (macs-22).
+  - `PlacementsAcrossWindowsTests`: a second window's click on a one-place session reveals, on an agent shows it there too; an agent one window left shown in another; each one-place pane in one deck, an agent's in each that selects it; a closed window's places dropped; Macromail and the Audit trail in both windows; the Pacer and Resuming freeing an agent; an inactive one-place session shown elsewhere; a real list going back after a reveal; a selection the store makes placed once it settles.
+  - `EachWindowOwnSelectionTests` (macs-17): after Open in New Window, clicks in either window leave the other alone, Macromail and the Audit trail show in both, and a clicked row stays selected.
+  - `EachWindowsViewShownTests` (macs-17): each window's view of a transcript is shown or not by its own deck or column; a deck or column that lets a view go says so; a closed window's view is shown no more; another window's agent pane, let go, is hidden.
+  - `TwoWindowsOneAgentTests` (002410): one window's deck updating never makes the other's update again, and each window's view draws with its own window's panels.
+  - `ShellsInEachWindowTests` (macs-21): a terminal view of its own per window, showing what the shell printed before it; a closed window's views dropped, a file agent's shells too, and a closed shell's from every window; a host with no panels taking its window's view. `SlotModelTests`: Show in Side Column in a second window leaving the first window's main column. `OutsideFolderTerminalTests`: the first window sizing a shell and the next taking over when it closes; the phone keeping control.
+
+## Agents are one-host again (085219)
+
+- An agent is shown in one window at a time, as a terminal was before macs-17.
+- Selecting it in another window selects it there and shows "This agent is open in another window" with a Show Window button.
+- The placeholder (`showsAgentPlaceholder`) gives way to a screen, viewer, reminder, folder or file row, or services group the window shows.
+- A click never jumps. Open in New Window leaves the opener on the agent, as that placeholder.
+- Closing the agent's window (`removeWindow`) or moving it on re-places the agent in a window that still selects it (`reseatFreedSelections`).
+- Strips that left the agent's column out are reloaded (`stripLeftOut`), so no other window's panels change.
+- Tests: `AgentInOneWindowTests`; the macs-17/18/20 many-windows tests were rewritten to this.

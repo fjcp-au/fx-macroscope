@@ -1,0 +1,11 @@
+{
+  "colours": [
+    {"section": 2, "x": 1100, "y": 500, "hex": "#18191C", "what": "the stderr field's fill, right of its lines (F2, svg:385)"},
+    {"section": 2, "x": 662, "y": 200, "hex": "#24282E", "what": "the panel's fill, left of the content (F2, svg:352)"},
+    {"section": 2, "x": 668, "y": 500, "hex": "#24282E", "what": "the panel's fill just left of the fields: content 20 in (F2, S2.11, svg:356)"},
+    {"section": 2, "x": 674, "y": 500, "hex": "#18191C", "what": "the stderr field's fill just inside its left edge: content 20 in (F2, S2.11, svg:385)"},
+    {"section": 2, "x": 1138, "y": 500, "hex": "#24282E", "what": "the panel's fill right of the fields: content 20 in from the right (F2, S2.11, svg:385)"}
+  ],
+  "frames": [],
+  "cursors": []
+}

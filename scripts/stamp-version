@@ -1,0 +1,47 @@
+#!/bin/zsh
+# Stamp the version and build number into a built bundle's Info.plist, so the
+# repo's Support/Info.plist is never edited for a release (and a build never
+# dirties the tree).
+#   version: scripts/app-version, exactly, when HEAD is tagged v<version> and the
+#            tracked files are clean (a release build); otherwise
+#            <version>+dev.<short hash>, plus .dirty for uncommitted changes
+#   build:   the number of commits in HEAD's history plus scripts/build-base (the
+#            old repo's count, carried over the fresh-history switch), so every
+#            commit builds a higher number than the one before it
+# Usage: scripts/stamp-version <Info.plist>   (stamp it)
+#        scripts/stamp-version --print        (print "<version> <build>")
+set -euo pipefail
+
+cd "${0:A:h}/.."
+target="${1:?usage: $0 <Info.plist> | --print}"
+
+version="$(tr -d '[:space:]' < scripts/app-version)"
+if [[ ! "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]]; then
+  echo "scripts/app-version must hold one version like 1.2.3, not '$version'" >&2
+  exit 1
+fi
+base="$(tr -d '[:space:]' < scripts/build-base)"
+if [[ ! "$base" =~ '^[0-9]+$' ]]; then
+  echo "scripts/build-base must hold one whole number, not '$base'" >&2
+  exit 1
+fi
+build="$(( $(git rev-list --count HEAD) + base ))"
+hash="$(git rev-parse --short HEAD)"
+dirty=""
+[[ -n "$(git status --porcelain --untracked-files=no)" ]] && dirty=".dirty"
+
+if [[ -z "$dirty" ]] && git describe --tags --exact-match --match "v$version" HEAD >/dev/null 2>&1; then
+  short="$version"
+else
+  short="$version+dev.$hash$dirty"
+fi
+
+if [[ "$target" == --print ]]; then
+  echo "$short $build"
+  exit 0
+fi
+/usr/libexec/PlistBuddy \
+  -c "Set :CFBundleShortVersionString $short" \
+  -c "Set :CFBundleVersion $build" \
+  "$target"
+echo "stamped $short ($build)"

@@ -1,0 +1,9 @@
+{
+  "format": "fx-agent",
+  "version": 1,
+  "stamp": "2026-12-11-122052+0800",
+  "name": "bli-111100-engineer",
+  "role": "coding",
+  "starter": "arch/2026-12-06-193345+0800",
+  "started": "2026-12-11T12:20:52+08:00"
+}

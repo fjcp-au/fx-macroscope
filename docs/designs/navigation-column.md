@@ -1,0 +1,727 @@
+# The navigation column
+
+The tree of folders and agents down the left of every window: its rows, levels, tabs, selection and keys.
+
+Part of MACS's [functional design](../functional-design.md) and [technical design](../technical-design.md).
+
+
+## What it does
+
+- **The Finder look** (macs-3, AppKit 4, item 113358; fx-agents-arch's `docs/2026-11-29-finder-look-design.md`): the window has three columns.
+  - **Column 0, Favourites:** only what you add, in the order you drag them, with Share at its foot (its Open… button went on 30 Nov, backlog `20261129035539`: File › Open… and ⌘O stay).
+  - **What can be added:** the macrospace, a folder, a file, a microspace, an agent, the Mailer, the Pacer, the Auditor, Providers, MCP, the Locator or the Resumer, from a row's menu or File › Add to Favourites (the place shown, else the selected row, else the root).
+  - **A file** (5 Dec, item 091433; 084230's branch was never merged): its row and an open file's row have Add to Favourites.
+    - **A click** (item 141211):
+      - steps the filter up to the least one that lists the file
+      - turns on Show Hidden Files if it must (saved, as ⌘⇧. does; beyond the gate's default, which only named the filter)
+      - selects its row and opens the file in the content area
+      - while the file is shown, its favourite is the highlighted row, over an agent selected before (`FavouritesColumnView.highlighted` matches the shown viewer's file to a file favourite)
+      - tests: `SidebarFilesTests.aClickOnAFavouritedFileListsItsRowAndOpensIt`, `SidebarFilesTests.aFavouritedFileIsHighlightedOverTheAgentSelectedUnderIt`, `OutsideFavouriteClickTests.aClickOnAFavouritedFileOpensItAndHighlightsIt`
+    - **A double-click** does what the list's does: it opens alone in a new window, and the opener keeps the file the click opened (`DoubleClickTests.aFavouriteFilesFirstClickKeepsItOpenInTheOpener`).
+    - **A missing one** is dimmed, taken for a file when its name has an extension (`Favourite.isFolder`). Tests: `SidebarFilesTests.aFileIsAddedToFavouritesEachWay`, `RowMenuPlanTests`, `DoubleClickTests.aFavouriteFilesDoubleClickOpensItAlone`.
+  - **No drag onto Favourites:** nothing can be dragged in from the list, a folder neither; a drag only reorders.
+  - **A row's menu** is the menu of the row it stands for, with Remove from Favourites (macs-23, fx-agents-arch's menus redesign):
+    - the folder's or file's row, the agent's, or the place's Services row (the macrospace's is the root's), as column 1 draws it, without its own Rename… (`AppModel.favouriteMenuPlan`, drawn by `PlanMenuItems`)
+    - Remove from Favourites sits in the Favourites group, as in the row's own menu, and removes this favourite's entry
+    - Macromail's items and the Pace items follow, last: they have no menu bar home
+    - a missing folder or an agent not listed has Rename Favourite… and Remove from Favourites alone
+    - **Rename Favourite…** (item 104209) edits the favourite's label in its row: Return keeps it, Escape leaves it
+      - the label is the favourite's own, kept apart from the target (`FavouriteFolders.labels`, defaults key `favouriteLabels`); no file, folder or agent is touched
+      - it is trimmed and one line; an empty label brings the target's name back
+      - it follows the favourite when it is dragged, and is dropped when the favourite is removed
+      - column 1's rows keep the real name
+      - a folder's label is keyed by its path, so it is lost if the folder moves
+      - a click away from the field keeps the label, as Return does
+      - tests: `FavouriteLabelTests`
+    - tests: `FavouriteMenuTests`, `SwiftUIMenuOrderTests`
+  - **The navigation's icons, still** (2 Dec, item 003115; fx-agents-arch's `docs/2026-12-02-navigation-rows-design.md`):
+    - an agent shows the sparkle in the idle tone, whatever its state, never spinning (`FavouritesColumnView.agentLook`)
+    - a microspace shows the cube
+    - a folder or file shows Finder's icon, as the tree does
+    - a place keeps its own symbol
+    - the view draws each row's icon from `AppModel.FavouriteRow.icon`, the value the tests check
+    - **Colour:** only the places', microspaces' and the macrospace's symbols take the accent colour (the words' colour on a window colour); the sparkle keeps the idle tone, and Finder's icons their own colours
+  - **The selection is grey** (5 Dec, item 005451, macs-3): never the accent blue, even while Favourites has the keyboard, so the blue icons stay readable on it.
+    - It is the grey Finder's sidebar shows while it hasn't the keyboard: the list's rows are kept unemphasized (`GreySelection`).
+    - `.tint` and the accent colour don't reach AppKit's fill.
+    - Tests: `OutsideFavouritesHighlightTests`.
+  - **Plain links** (30 Nov, tour finding 51): a row is its icon and its name, with no counts, spinners, marks or tinted words.
+    - **Except the Resumer** (tour finding 80): its icon shows the state, as column 1's does.
+  - **A click acts as a click on the same row in column 1:** the macrospace selects the root's row (resetting the root); a folder or microspace opens the folders above it and selects its row (the root resets when it isn't under it); a place shows its pane.
+  - **The narrowest width** (tour finding 57) is the word "Favourites" plus the same padding either side of it (`favouritesMinimum`); narrower, the column hides.
+  - **The first launch** adds the macrospace, the Mailer, the Pacer, the Auditor, Providers and the Resumer once, at the top, above the saved folders; a removed one never comes back (`FavouriteFolders`).
+  - **An agent** is kept by its microspace's folder and its stamp; a click selects it, its microspace becoming the root when it isn't under it; one not listed now is dimmed.
+  - **The Resumer** is an ordinary favourite (30 Nov, item 124253, tour finding 103): Remove from Favourites on its menu, and it drags into order. Add to Favourites on column 1's Resumer row, which is always there, adds it back.
+    - **On upgrade** a list seeded before it gets it once, at the end, where its fixed row was; a removed one never comes back.
+    - **Until item 124253** it was a fixed row at the end, which couldn't be removed.
+  - **Harness workers is gone** (1 Dec, item 111725, undoing 053842): a list that pinned `place:harness-workers` loses it at launch (`FavouriteFolders.retiredEntries`).
+  - **The Resumer's row** is never dimmed (tour finding 80): its icon is in the accent while nothing resumes, its note in the help; the help also says when agents resume (item 085833).
+  - **Providers** (30 Nov, item 092509; fx-agents-arch's `docs/2026-11-29-providers-item-design.md`): a row after the Auditor, added once to Favourites on the first launch after it ships, like the others; the row and column 0's link read "Inference" (scopekit's `ProvidersRow.rowTitle`; "Inference Providers" from item 082749, "Inference" since scopekit 25.1.0, scki-9). The pane's header and the Go menu keep "Providers" (`ProvidersRow.title`). Its pane is in [usage and account](usage-and-account.md). It is a place in Back and Forward (`Place.providers`), with side columns of its own, as the Pacer has (`SlotOwner.providers`).
+  - **MCP** (3 Dec, item 091120; named "MCP" since 5 Dec, item 103643; fx-agents-arch's `docs/2026-12-03-mcp-client-oauth-design.md`): a row after Providers, always there; not added to Favourites on first launch. Its pane, state and banners are in [MCP servers](mcp-servers.md). It is a place in Back and Forward (`Place.mcpServers`), and keeps the side slots as they are, as the Locator does.
+  - **Renamed rows** (3 Dec; fx-agents-arch's `docs/2026-12-03-sidebar-rows-and-names-design.md`): Resuming shows as the Resumer, Location as the Locator, the Audit trail as the Auditor, and Macromail as the Mailer.
+    - Only the shown names changed: no case, place or type name did.
+    - Macromail stays the feature's name, and the Resumer's state still reads Resuming.
+  - **View › Hide Favourites** (then Show Favourites) hides and shows it; it has no key since the tour, and there is no toolbar button.
+    - **Each window's own** (macs-21): it acts on the key window, and a new window starts as its opener.
+  - **View › Hide Navigation** (⌃⌘S, then Show Navigation; macs-21) hides and shows column 1 in the key window alone.
+  - **Column 1, the list:** the root's rows as an outline, plain, with alternating rows; Name, then the columns below.
+  - **Its headings** (30 Nov, item 135233, tour findings 84 to 88): Name, State (since 1 Dec), Progress, Working In (since 2 Dec), Provider (since 11 Dec, item 110823: the composer's provider text, `claude-code (anthropic2)`), Model (since 7 Dec, item 023218; shows `tier (model)` since 11 Dec, item 110823, as the composer does), Last Active, Kind, Role (since item 133221).
+    - **The line under them meets the one under the content panel's title** (1 Dec, item 112531): the headings are a point taller than AppKit's.
+    - **Last Active** keeps the saved id `time`.
+    - **Workers went** (1 Dec, item 111936): an agent's workers are rows beneath it, so a count is not needed. A saved layout with its id `commands` opens without it.
+    - **Close, Started By and Mail went** (item 232829 had named them); a saved layout with them opens without them, as AppKit skips columns the list no longer has.
+    - **Last Active on rows that aren't agents** (30 Nov, macs-23; fx-agents-arch's navigation columns design, step 3). It takes the same words as an agent's time (below), with the exact date as its help.
+      - **An agent or an open file:** its own time, as before.
+      - **A microspace:** its most recently active agent's time, never a lift time. With no agents it is blank. It is read at each 10 s tick, so only rows on screen read it.
+      - **A file, folder, directory or favourite:** blank (3 Dec, item 120819). Last Active belongs to agents; until then these showed Finder's Date Modified. Their cell has no 10 s tick (`AppModel.listMayHaveLastActive`).
+      - **The macrospace:** the latest time of every agent in the window.
+      - **Every other row** (orphans, shells, the shared rows): blank.
+      - Code: `AppModel.listLastActive(of:)`, drawn by `ListSlotCell`. Tests: `ListLastActiveTests`.
+    - **Working In** (2 Dec, macs-39, item 102545) says where a running agent works, since its row stays at its home ([navigation-levels.md](navigation-levels.md)).
+      - **Every path ends with `/`** (3 Dec, scopekit 20.2.0): these are always folders, as the suite writes them; the help's full path too.
+      - **Below its home:** `./` and the rest (`./src/views/`).
+      - **Elsewhere in the microspace:** `$/` and the path from the root (`$/docs/plans/`); the root is `$/`.
+      - **Blank:** at its home, with no home named, when it isn't running, and on every other row (files, folders, microspaces, shells).
+      - **A long path** is cut in the middle, keeping its start and its last folder (`$/docs/…/plans/`). The full path is the cell's help.
+      - **It updates live:** the list reloads the column with Name and State.
+      - **Its place:** before Last Active, with the saved id `workingIn`. A layout saved before it keeps its order and gets it last.
+      - Code: `WorkingIn` (scopekit's MacsSharedCore, shared with the phone; its tests are there), `AppModel.listWorkingIn(of:)`, drawn by `ListWorkingInCell`. Tests: `SidebarTreeTests`, `ListNavigatorModelTests`.
+    - **Model** (7 Dec, item 023218) says the model a running agent runs on, in `StatusChain.modelName`'s short form (`opus-5-5`, as the composer's chain shows it), with the whole id as the cell's help.
+      - **Its source:** the agent's summary's `model` (`MicaChannelEvent.model`, `Session.model`); it follows a switch within a turn. A new channel's first summary always tells it, so a restarted agent never keeps its last run's model.
+      - **Blank:** on other rows, for an agent that isn't running, and for one with no model known.
+      - **Its place:** after Working In, with the saved id `model`. A layout saved before it keeps its order and gets it last.
+      - Code: `AppModel.listModel(of:)`, drawn by `ListModelCell`. Tests: `SidebarTreeTests`, `EmergencyAppTests`, `ListNavigatorModelTests`.
+    - **An agent's progress** (6 Dec, item 074815; fx-agents-arch's `docs/analyses/074815-progress-in-name-column.md`): the bar is in Name, its words in Progress.
+      - **The bar** is the last thing in the Name cell, after every mark. It sits by the cell's edge, so the bars line up down the list.
+      - **Short of room,** the name truncates first; the marks and the bar stay whole.
+      - **No bar** without a total, as before, nor while renaming.
+      - **The Progress column** gives the words: "3 of 7 · tests", or the label alone without a total. A long text ends with "…". It opens wide enough for "10 of 10 · tests".
+      - **Stale** (not updated for 30 minutes): the bar is at half strength and the words are fainter. Each cell ticks each minute while it shows a progress, so it turns stale on its own.
+      - **Hiding Progress** hides the words only; the bar stays in Name.
+      - **Which progress:** an agent's own, else its unwatched run's; on a file's agent's row, its live attached agent's (103935).
+      - **The old layout went:** until then Progress drew the bar alone, centred in its column (003908).
+      - Code: `AppModel.listProgress(of:)`, `ListRowLook.progress`, drawn by `ListNameCell` (its `progressBar`) and `ListProgressCell`. Tests: `ListNavigatorModelTests`, `HarnessMailTests`.
+    - **Kind** (1 Dec, macs-21; the navigation columns design, step 1) says what each row is, as Finder's Kind column. It is last, with the saved id `kind`; a layout saved before it keeps its order and gets Kind last.
+      - **The macrospace:** Macrospace; the window with no macrospace, Folder.
+      - **A microspace:** Microspace; a plain folder in the window with no macrospace, Folder.
+      - **A folder, directory or favourite:** Folder.
+      - **An agent:** Agent, a lost file agent too; a shell session or one of an agent's shells, Shell.
+      - **A reminder:** Reminder.
+      - **A file, or its open viewer or editor:** the file's kind as Finder names it ("Markdown document"), read once per path for the list's life (`FileKinds`). A rename is read again; a file that has gone reads blank.
+      - **Notes:** Folder.
+      - **A service** (the Pacer, the Auditor, Providers, MCP, the Locator, the Mailer or the mail-not-moved row, the Resumer): Service (2 Dec, svc-macs-3; fx-agents-arch's `docs/2026-12-01-services-groups-design.md`).
+      - **A Services group:** Group.
+      - **The Favourites heading:** blank.
+      - **Its width** opens to fit "Microspace"; a double-click on its divider fits the longest kind on screen. The words are caption size, in the secondary grey (`ListKindCell`).
+    - **Role** (item 133221; saved id `role`) is last, after Kind; a layout saved before it keeps its order and gets Role last. It shows an agent's role name as written (`leadarch`, `coordinator`, `engineer`), from the summary's `roleName` (`Session.role`). It is blank for `other`, no role, and every row that isn't an agent. It opens to fit "coordinator"; a longer name is cut at the tail and its help shows it whole; VoiceOver reads "role designer". The cell is `ListRoleCell`, with `AppModel.listRole(of:)` (`App/AppModel+ListRole.swift`); tests in `ListRoleTests`. Sorting by Role is deliberately absent: the list has no sorting. A running agent reads the summary (`HarnessMicaChannel` tells `.role` on a change); an inactive one reads its listing's `roleName` (`ListedAgentState.role`, set by `MicroSpaceStore.reconcile`). Needs scopekit 29.4.0. Also tested in `ListedStateTests` and `HarnessMailTests`.
+  - **Marks after the name** (findings 84 and 87), in a small stack the name truncates before (`ListNameMarks`):
+    - **A small yellow star, last** (`star.fill`, yellow also on a selected row; item 230508, 5 Dec; first until item 104831, 6 Dec, when it moved after every other mark): the human starred the agent (`/star`). An agent's row by `Session.showsStar`, a file's agent row by `ViewerSession.agentStarred`. "Starred" on hover and to VoiceOver.
+      - **Lost and restored:** the old SwiftUI sidebar drew it (`StarMark`); the list that replaced it had no star until 230508.
+      - **Not in Favourites:** its rows stay plain links (the human, 5 Dec).
+    - **A small cup, first after the name** (`cup.and.saucer.fill`, secondary grey; macs-4, 5 Dec; fx-scopekit 24.5.0): the agent stays awake (`/stay-awake`), so the pacer never puts it to sleep. "Stays awake" on hover and to VoiceOver.
+      - **Active or inactive:** a running agent's row reads the harness's word (`HarnessRun.staysAwake`, then the pane's `stayAwake` line); an inactive one reads the listing (`Conversation.staysAwake`). Both meet in `Session.showsStaysAwake`.
+      - **Both sidebars:** the list (`ListNameMarks.staysAwake`) and the SwiftUI row (`StaysAwakeMark`).
+    - **An outlined envelope:** the agent is its microspace's default recipient.
+    - **A filled envelope:** mail waits for the agent.
+    - **A yellow triangle** (`exclamationmark.triangle.fill`, the caution yellow, also on a selected row): the shell runs unsandboxed (`unsandboxed`), open or ended (101631). It marks a kind of shell, not a state, so it follows the name, as the envelope does, and the cog's corner never carries it. The human's rule: the icon's shape says what a thing is; its colour, its movement and its corner tag say its state.
+    - **An X, last:** closes a file's viewer (it was the Close column); hidden while the row is renamed.
+    - **A fit of Name** makes room for the marks.
+  - **The macrospace's own row** (30 Nov, item 233505; a departure from Finder, whose list starts at the folder's contents): at the macrospace, the macrospace itself is a row at the top level, with the rest under it.
+    - **Beside it, as its peers** (30 Nov, item 124538): the rows every macrospace shares, at the top level, in Omniservices: the Pacer, the Auditor, Providers, MCP and the Locator. A collapsed root never hides them.
+    - **At every root** (30 Nov, item 125622): the shared rows are in column 1 at a folder or microspace root too, after the root's own row (item 230657).
+    - **Choosing a shared row keeps the root:** Go and Favourites leave the root where it is and select the row.
+    - **Under it, first:** the macrospace's own rows, by name: Default Provider (150511; not in the scratch window or one with no macrospace root), the Mailer (or "Mail isn't moved", which can't be selected), then the Resumer.
+    - **Default Provider** (150511, `AppModel+DefaultProvider.swift`): a place like the Locator (`GoPlace.defaultProvider`, `Place.defaultProvider`, favourites, the saved selection). Its row's state is Resting, naming the provider, while the macrospace sets its own default, and Off ("Follows global") while it follows the global one; it counts in the group's roll-up.
+    - **Until item 124538** (v1.237.0 and before) all six rows sat under the macrospace's row.
+    - **Always there** (30 Nov, tour findings 49 and 50): rows never come and go.
+    - **No row is drawn quietly** (1 Dec, navigation states macs-2): a row with nothing to show wears its state instead, as the Resumer did first (tour finding 80); its tooltip says when there is nothing to show.
+    - **Location** (tour finding 14): the app menu's Location submenu became this row; its pane says what the agents see and the source, with Change (Choose when there is none) and Stop Using. It is a place in Back and Forward (`Place.location`), and can be added to Favourites.
+    - **Then** the folders and microspaces, then the notes.
+    - **It opens at launch** and can be closed, sharing the root's saved open state.
+    - **Below the macrospace too** (30 Nov, tour finding 54): the root's own row is at depth 0, after the shared rows, with its rows under it.
+    - **A double-click on the root's own row** does nothing: it is the root already (the folder-root design's D3).
+    - **So every favourite has its row in column 1,** and the Resumer has one too.
+  - **Every item has its own row** (30 Nov, item 233029, the human's pick B): no two items ever share a row.
+    - **A folder holding one folder,** a directory holding one directory, and a microspace of one agent or viewer each show as two rows, the inner one indented.
+    - **Until then** (v1.47.0 to 30 Nov) such chains shared a row, the names joined (`tools / sub`), as VS Code's compact folders; the screenshots of that look are in `docs/screenshots/quieter-sidebar/`.
+  - **Its columns** (finding 89): all are always shown; the header has no menu.
+    - **Name stays first;** every other heading can be dragged into a new order.
+    - **Order and widths are saved per macrospace** (the anonymous window has its own); a window with neither saves nothing.
+    - **A layout saved with a hidden column, or Name moved,** opens with every column shown and Name first.
+    - **It scrolls sideways.**
+  - **The State column** (1 Dec, macs-3; fx-agents-arch's `docs/2026-12-01-agent-states-design.md`): the row's Level 3 name, after Name.
+    - **An agent or a file's agent:** `AgentStatus.displayName`; **a shell:** `WorkerStatus.displayName` (`AppModel.listState(of:)`, `ListRowState`).
+    - **A navigation row** (1 Dec, navigation states macs-4): its state's words (`NavState.words`); a folder, a plain folder and Notes are blank.
+    - **While its icon spins** (until the kick's decay, `SpinnerPhysics.decaySpan`, is spent) the output word: Waiting on AI reads "AI output" (scopekit 25.8.0, was "outputting" from 20.2.0).
+      - Tool running and Running keep their names.
+      - Tool running names the call it waits on: "Tool running: NAME", or "Tool running: NAME and N more" (item 114833).
+      - A click on that cell selects the agent and opens its Tool Calls tab at the call (`AppModel.showInToolCalls`, the Auditor's "Show in Tool Calls" the same way).
+        - Why the tab: the call's row in the transcript is one line, and its output lives in the tab.
+        - The audit's "Show in Transcript" stays as it was.
+      - The cell redraws itself when the spin ends (`ListStateCell`).
+    - **The words** are caption size, in the secondary grey. The column opens wide enough for the longest of them; a fit takes the longest on screen.
+    - **The context warning** (7 Dec, 004435; `ContextWarning`, `ListRowState.warning`): when an agent's last call is over the recommended maximum, the cell adds "⚠ Context 134k (max 100k)" after the words, with a tooltip.
+      - **A warning only:** no cap, and the state's words are as ever
+      - **Its colour** is its own muted amber (`ContextWarning.color`), never the orange of what needs the human
+      - **It clears** at the next call under the maximum: a compaction or a clear sends 0 tokens; none shows while a figure is missing or the maximum is 0
+      - **The fit** measures the words and the warning (`ListRowState.text`), so the column opens wide enough to hold both
+      - **Runtime only:** `Session.contextTokens` and `contextMaxTokens` are never saved and clear with the other runtime signals
+    - **A layout saved without it** gets it after Name, once (`stateAfterNameKey`); dragged elsewhere later, it stays there.
+    - **History:** item 020920 (30 Nov) had removed an earlier State column, which item 232958 had hidden until a window saved its columns.
+  - **No direct worker rows** (1 Dec, item 111725; fx-agents-arch's `docs/2026-12-01-only-shells-are-workers-design.md`): only shells are workers.
+    - **Gone:** the worker rows under an agent's chevron, the worker's view in the main column, its Stop and Cancel, and the composer's next-due words.
+    - **Only shells** add to a microspace's roll-up; an agent's chevron comes from its shells and its reminders (`hasShellRows`).
+    - **The chevron follows them** (4 Dec, item 102437): shells or reminders that come or go after the list first drew the row reload that row (`reloadChangedChevrons`), since the outline keeps a row's chevron until the row is reloaded. Before, an agent whose shells opened later, or came back after a relaunch, had no chevron. Tests: `ListShellChevronTests`.
+    - **The wire is gone too** (wk-macs-3): the channel has no `workers` event, and the summary's `workers` and the hub's `harness-workers` are not read.
+    - **Tests:** `NoDirectWorkerRowsTests` (an agent's rows are its shells).
+  - **No Tool Calls row** (3 Dec, design 133730; it came on 2 Dec with item 131708): rows are what an agent owns or runs, so its Tool Calls is a tab of its own view (see the Tool Calls tab in [agent-panels.md](agent-panels.md)), shown from its header's button (its row menu's Show Tool Calls went in macs-15). Tests: `SidebarTreeTests.anAgentHasNoToolCallsRow`.
+  - **Reminder rows** (3 Dec, macs-4; fx-agents-arch's `2026-12-03-sidebar-rows-and-names-design.md`; fx-scopekit 20.3.0): each scheduled prompt is a row under its agent's row, after its shells, behind the same chevron, soonest first.
+    - **Gone:** the microspace's Schedule row (2 Dec, item 111424) and its table.
+    - **From the harness:** each microspace's list comes in `scheduled-prompts`, kept in `AppModel.scheduledPrompts` (scopekit's `ScheduledPromptBoard`), which files each prompt under its agent's stamp; an empty list removes its rows.
+    - **Its location** is relative to the macrospace's root (`a`, `team/b`); one that names no open microspace is dropped.
+    - **The row:** the prompt's label and an alarm clock; its tooltip is the prompt, then the next firing's clock time (`Next: Sun 7 Dec 20:00`, `AppModel.reminderHelp`).
+    - **Its state** (`NavState.reminder`): Due, green and filled, while queued or within 15 seconds of its time or just after it ran; else Waiting, blue and filled. The State column counts down to the next firing, rounded up (`in 12m`, `in 2h 5m`, `in 3d 4h`), or says `due 20:00` while Due (item 130128, fx-scopekit 25.4.0).
+    - **The redraw:** nothing comes on the wire when a reminder turns Due or back, so the list redraws at the next such moment (`nextReminderChange`), as at the end of Macromail's halo; that moment includes the minute a countdown's words change (scopekit's `nextWordsChange`).
+    - **A click** shows the reminder in the main pane: its prompt, schedule, next due, last run and agent. Once it has gone: "This reminder is no longer scheduled."
+    - **A reminder that runs a call** (8 Dec, item 105037, macs-1 of fx-agents-arch's `2026-12-08-100857-reminder-runs-script-design.md`; scopekit's `ReminderCall`):
+      - **The pane** shows Runs (the command, or the script's name, with "(unsandboxed)" when the stored call asks for it), its prompt only when it has one, the Timeout (`60 s` when unset, `5 min`) and the Last exit (`ok`, `exit 2`, `timed out or lost`; "Running now" while it runs; "Not yet" before a first run). The lines come from `ReminderDetailLook.rows`.
+      - **The tooltip** names the call instead of the prompt, and adds the last exit once it has run (`Last exit: exit 2`).
+      - **The row's label** is the call's words when the reminder has no label or prompt.
+    - **Cancel Reminder** (fx-scopekit 20.4.0): a button in that pane, shown only while the harness offers `reminders`.
+      - It sends `reminder-cancel` with the microspace's location, the agent's stamp and the prompt's id (`cancelReminder`).
+      - No answer comes: the row goes when the harness sends the new list.
+    - **State row and Turn Off / Turn On Reminder** (140744): the pane's first row reads On, Off, or Off while the agent is inactive (scopekit's `ReminderState`).
+      - the button beside Cancel shows only while the harness offers `reminder-switch`, with no confirm
+      - Turn On is hidden for a one-off whose time has passed
+      - the sidebar row draws dimmed when the reminder is off or inactive
+    - **In Active:** an agent with a reminder is listed while it is awake, or while idle agents are shown (`hasReminders`, 000131).
+      - A microspace is no longer listed for its scheduled prompts alone (`hasSchedule` is not used): its agents' rows carry them.
+    - **Code:** `AppModel+Reminders` (its key, `reminder:<stamp>:<id>`), `Views/ReminderDetailView.swift`. Tests: `ReminderRowTests`, `ScheduledPromptsRoutingTests`.
+  - **A starred agent is always listed** (15 Dec, item 103948; Selected excepted by 175647):
+    - Whatever its state, under every filter but Selected, which lists only the selected path, with Show Idle Agents on or off.
+    - It is checked before the filter's other reasons.
+    - `AppModel.sidebarFacts` sets `isStarred` from `Session.showsStar`; scopekit's `AgentFilter.lists` does the rest.
+    - Test: `ShowIdleAgentsTests`.
+  - **Why an asleep agent shows under Active** (7 Dec, item 122247, scopekit 27.0.0):
+    - **The reasons** come from scopekit's `AgentFilter.staysListedReasons`, the rule the filter lists by: selected, asking, has mail, in that order (a reminder is no longer a reason, 000131).
+    - **The tooltip** of its row gains a last line: "Asleep, kept in the list: asking, has mail". Only under Active, and only for an asleep agent.
+      - The old-style sidebar row gets no such line: only the list does.
+    - **A reminder shows on the row** (9 Dec, item 091827; the human: "an alarm clock badge instead of the sleep icon", and "a sleep, brackets, with a reminder"):
+      - An asleep agent with a reminder wears an alarm clock (`alarm.fill`) where the moon was, and its State column reads "Asleep (with a reminder)".
+      - It holds under every filter, not only Active: one rule, `isAsleepWithReminder`, drives the icon and the words. The tooltip's reason line is unchanged.
+      - A reminder arriving updates the row at once: the row's look reads `scheduledPrompts`, which the app observes, and a new list of prompts rebuilds the tree's rows.
+      - **Code:** `AppModel+StaysListed` (`isAsleepWithReminder`, `rowIcon(_:of:)`, `level3(_:of:)`), wired in `listRowLook` and `listState`; the words are in the State column's width fit (`ListRowState.allWords`). Test: `SidebarTreeTests.anAsleepAgentKeptByAReminderWearsAnAlarmClock`.
+    - **The log** (debug, category `attention`) notes "asleep agent kept under Active: NAME reasons=[...]" when an agent's reasons change.
+    - **Code:** `AppModel+StaysListed`, wired in `listRowLook`. Tests: `SidebarTreeTests` (`anAsleepAgentKeptUnderActiveSaysWhy`, `anAsleepAgentWithMailSaysSo`, `theKeptAsleepNoteNamesEachReason`, and `activeHidesAPausedAgentUnlessItsSelectedOrAsking` for an asleep agent with no reason), `ReminderRowTests.anAsleepAgentWithAReminderSaysSoUnderActive`.
+  - **No Harness workers place** (1 Dec, item 111725; fx-agents-arch's `docs/2026-12-01-only-shells-are-workers-design.md`): the row, its pane, its place in Back and Forward and in Go are gone.
+    - **A saved selection** of it (`harnessWorkers`) reads as no selection, as any unknown place does.
+    - **Tests:** `ListNavigatorModelTests` (`aPinnedHarnessWorkersIsDropped`), `AppModelPlacesTests`.
+  - **Row icons** (30 Nov, item 232958; fx-agents-arch's `docs/2026-11-30-row-icons-design.md`):
+    - **Agents and shells** draw scopekit's sparkle and cog (`RowIconView`) in place of their symbol; every other row has a filled symbol, the folders in the folders' blue.
+    - **Icon states** (30 Nov, tour round two, item 135230): a symbol's tint is `ListIconTint`, its motion `ListIconMotion`.
+      - **Blue:** the folders, plain folders and Notes.
+      - **The navigation rows' states** (1 Dec; fx-agents-arch's `docs/2026-12-01-navigation-states-design.md`; fx-scopekit 12.2.0's `NavState`): every other row takes its tone and fill from its state, filled or outlined as the state says, pulsing while it has a halo (`AppModel+NavStates.swift`, `ListIconTint.tone`).
+        - **The Pacer, the Auditor, Providers, the Resumer and the Mailer:** scopekit's tables. The Pacer's symbol sits on a disc (`ListIcon.pacerDisc`).
+        - **The Auditor** is Altered on the app's own chain check too, or a deleted anchor.
+        - **Macromail** is the mail tray symbol `tray.2` alone, with no dot; Delivering haloes for a moment after each delivery (`NavState.deliveryHaloSpan`), and the list redraws when it ends.
+        - **MCP:** its own table, from its servers' summary (`McpServersRow.navState`; [MCP servers](mcp-servers.md#the-row)).
+        - **Location:** its own table, first match wins: Has a question, No source, Not sharing, Out of date, Waiting, Shared (`LocationRow.navState`).
+          - **Waiting and Shared** are scopekit's `NavState.locator(hasLocation:)`: Waiting is an outline that keeps still (item 112312, 4 Dec; blue and filled before).
+        - **A microspace** rolls up its agents, their workers and shells, and its terminals; a running or idle terminal counts as working (item 125130), a paused one adds nothing (`microspaceNavState`).
+        - **Before the harness lists its agents** (item 103339, 4 Dec): a microspace and the macrospace show Starting (blue, filled, pulsing; `HarnessLink` keeps the timing).
+          - **The rules are scopekit's** (074105, fx-scopekit 25.5.0): `NavRollUp.unlisted`, `NavRollUp.microspace` and `NavRollUp.macrospace`, so the phone's rows follow the same ones.
+          - **Unknown** (red outline) only if the list still hasn't come 30 s after connecting began, or the link failed.
+          - **The macrospace** keeps a higher or red state from its Mailer or Resumer.
+          - **Before 4 Dec** they were Unknown at once.
+        - **The macrospace** rolls up its microspaces, the Mailer and the Resumer; the Pacer, the Auditor, Providers, MCP and the Locator sit outside it (`macrospaceNavState`).
+        - **Until 1 Dec** these rows were blue, green while active (a microspace, Macromail, Resuming), red for an altered Audit trail, and faded when quiet; Macromail had a status dot.
+      - **The motion** is AppKit's symbol effects (`.rotate`, `.pulse`); a cell starts it once and keeps it while the look is unchanged, so a redraw doesn't restart it.
+        - **The macrospace's drawn icon pulses by a fade** (074105): its layer's opacity goes 1 to 0.35 and back, at `NavMotion.pulse`'s rhythm, as the phone's `MacrospaceIconView`; none under Reduce Motion. A symbol effect can't move a drawn image, so it sat still while Starting until then.
+        - **A cell starts its motion again when it joins a window** (074105): AppKit drops a symbol effect added before then, so a microspace shown Starting at launch sat still until a later redraw.
+      - **Starting and shutting down pulse** (item 112312, 4 Dec; fx-scopekit 20.5.0's `NavLook.pulses`): a row pulses while its look pulses (Starting, Waking) or has the halo; nothing else moves.
+        - **Agents, shells and workers** take scopekit's looks: starting, restarting and exiting pulse (they ticked or spun before), and the disc never moves.
+    - **The macrospace** (30 Nov, chunkier icons, macs-1; fx-agents-arch's `docs/2026-11-30-chunkier-icons-design.md`; fx-scopekit 11.5.0): three stacked cubes, drawn in code (`MacrospaceIcon`), since SF Symbols has none.
+      - **Column 1's root** has them filled, in the folders' blue; **column 0's root** and **the Favourites entry** outlined, in the window colour or the accent; in column 0 they take the words' colour while the window colour fills it (item `20261201002827`).
+      - **A row's icon** is `ListIcon`: a symbol, or the macrospace's in a style; the scratch window keeps its symbol.
+      - **In column 0 and Favourites** (`SidebarIcon`) it follows Sidebar icon size: 18, 21 and 24 pt square for small, medium and large, so the cubes' ink is the microspace `cube`'s height beside it (the image keeps a margin).
+        - Not `MacrospaceIconView`'s text styles: a sidebar `List` draws its symbols bigger than the row's text, and no text style matches the large size.
+        - `OutsideSidebarMacrospaceIconTests` measures both at each size, and saves `tmp/sidebar-macrospace-icon.png` to look at.
+    - **Links and aliases** (5 Dec, item 084229, macs-22; fx-agents-arch's `docs/2026-12-05-link-arrow-design.md`; fx-scopekit 25.0.0's `NavNode.link`): maha says which file rows are links, and the app reads nothing outside the macrospace for them (`App/AppModel+LinkOriginal.swift`).
+      - **The icon:** the Finder's arrow (the system's alias badge, or a drawn arrow without one) over the original's icon when maha gives its `key`; over the generic file or folder icon without one (`FileIcons.icon(for: LinkIcon)`).
+      - **The tooltip's last line:** "Link to" and where it leads; "Link" alone when maha doesn't know; "Its original isn't on disk" when it's gone.
+      - **A click:** with a key, the side panel shows what a click on the original's row shows; without, the tooltip's line and Show in Finder (on the link), never a viewer.
+      - **A double-click, and File › Open in Navigation Panel on a folder's link:** with a key, what a double-click on the original's row does (a folder becomes the root, a file opens alone in a new window); without, nothing more than the click.
+      - **Show Original** (the row menu): reveals and selects the original's row, as a favourite's is revealed; greyed without a key.
+        - **An original no level lists** (a file in a `*.agent` package, or in `.git/`) is selected all the same: the nearest row above it stands in, and the side panel shows the original.
+        - **No ⌘R:** File › Refresh Macrospace has it.
+      - **A link never opens its own path:** its row's `opens` is false, and every way of opening it goes to the original or does nothing.
+        - **Open** (the row menu, or a multiple selection's) opens the original.
+        - **Open in New Window** carries the original (`newWindowItem(for:)`).
+        - **Open With ▸** still acts on the link: the user's explicit choice, in another process.
+    - **A file's agent** has a row of its own under its file's row (2 Dec, item 084222, macs-13), with its sparkle as the row's icon; the file's row has no sparkle and no ✕. See [file agents](file-agents.md).
+    - **The transcript's working line** draws the same icon.
+    - **A long tool call ticks** (30 Nov, item 140832; fx-agents-arch's `docs/2026-11-30-working-indicator-model-or-tool-design.md`; fx-scopekit 11.3.0's `rowIcon(inToolCall:)`): a working agent's sparkle ticks, in place of its pulse, once a tool call has run a second.
+      - **An agent's row:** timed from when its live summary's `tool` was first seen (`ToolCallSeen`, kept per session), and looked at again a second later.
+      - **A file's agent:** the same, from its viewer's `agent_summary`.
+      - **The transcript's working line:** timed from `toolStartedAt`; it then reads "Running NAME…" (item 114833; "Running a tool…" with no call named).
+    - **Agent states** (1 Dec, macs-1; fx-agents-arch's `docs/2026-12-01-agent-states-design.md`; fx-scopekit 12.1.0): a row's icon is its state's look, from scopekit's table.
+      - **An agent:** `AgentStatus.look(sessionRuns:inToolCall:)`, from the summary's `agentStatus`.
+        - `agentStatus` is scopekit's: the summary's `status`, else its own fallback from the summary's fields.
+        - A session with no summary yet takes the app's own fallback, `Session.agentState` (`Sources/MacsModel/SessionAgentStatus.swift`).
+      - **An Off agent** (macs-2): the `conversations` listing's `status` (`Session.listedState`); else `AgentStatus(noSession:stop:mail:)` from its listed stop and `mail`.
+        - An old-store agent takes them by stamp (`ConversationIndex.states`).
+        - An exited or failed row takes the listed `status` too; its exit code is only the fallback.
+        - `mail-waiting` and `mail-cleared` list that microspace's agents again (`listPackageAgents(in:)`, nothing else), so Held (has mail) comes and goes.
+      - **A shell:** `WorkerStatus.look`, from the shell's `status`, else its `worker` and `busy`.
+        - A shell the human paused is Asleep (`ShellState.asleep`): the agents' blue moon on a filled disc, on its cog, and "Asleep" in the State column.
+        - Running wins over the pause; clearing the label makes it Idle again.
+      - **Backgrounds:** each icon is drawn over the colour behind it (`RowIconHost`: the sidebar's, or the list's row stripe), so its colours read against it.
+      - **Speeds:** a shell's cog spins at `SpinnerPhysics.shellSpeed`; an agent's sparkle at full speed.
+      - **A shell's halo** follows the hub's output ticks (`watchOutputTicks`, its `workers`), not only the shell's own output.
+    - **The path bar** has the same filled shapes, in its own quiet tint, with no blue; agents and shells show their kind's symbol there; the macrospace's is drawn at the bar's icon size.
+  - **A name never wraps** (30 Nov, item 232540): a long one is cut in the middle, on one line.
+  - **Widths** (30 Nov, item 232611):
+    - **The last shown column other than Name fills** (044147): it takes the room the other columns leave, down to its opening width.
+    - Name keeps the width the human drags or fits it to, through window and panel resizes and relaunches.
+    - Any column can be widened, the last too: the list then scrolls sideways, and the others keep their widths.
+    - A column dragged to a new place that changes the last column: the old one returns to its fitted width and the new last column fills (`outlineViewColumnDidMove`).
+    - **A gutter after the last column** (1 Dec, item 003908): while the columns fit, they stop 10 pt short of the list's edge (`trailingGutter`). So the last divider sits inside the list, where a drag or a double-click reaches it, not on the split view's divider.
+    - A narrowed column's room goes to the last column, Name's too.
+    - On launch, the last column fits the saved columns before the list scrolls; their widths and order come back as saved.
+    - **Column 1 can be widened to 800 pt** (finding 82), while the pane beside it keeps at least 300 pt.
+    - A double-click on a divider fits the column at its left to its widest cell, its heading included; on a heading, away from a divider, it fits that column.
+    - With ⌥ either double-click fits every shown column.
+    - A fit of Name keeps the fitted width: the last column takes the change.
+    - There is no sorting; a drag of a heading other than Name reorders.
+  - **Its triangles, as Finder's** (30 Nov, tour finding 58): every row with something in it has a chevron, in every tab, Active too (Active's always-open tree of 19 Nov is gone); they share one open and closed state. The chevron is drawn as Finder's: `chevron.right` or `chevron.down`, 10 pt medium, grey, centred 8 pt in; each level indents 15 pt; the icon's centre is 16 pt after the chevron's, the name 13 pt after that (`ListOutlineView`).
+  - **Its keys:** type to select, Space included; ←/→ close and open, ⌘ as the plain key, ⌥ for every level (⌥-click on a triangle too); Return renames; a double-click on a folder makes it the root, and on an agent or a file opens it alone in a new window (macs-24, [several windows](several-windows.md)). ⌘↓ (Open in Navigation Panel), ⌘D (Duplicate) and ⌘⌫ (Move to Bin, with no question; an older scratch microspace asks first, as its Move to Bin…) are the File menu's since 2 Dec (item 073438): they reach the list's rows while the list has the focus, and pass by to an editor or the rename field otherwise.
+  - **No Quick Look** (the menus redesign, item 153440, macs-5): the File menu's item (⌘Y), the list's Space and the right-click's item are gone. Space is type-select's (`ListSpaceKeyTests`). A viewer still shows a file of no other format through Quick Look, inside the viewer ([viewers and editors](viewers-and-editors.md)).
+  - **⌘⌫ and Move to Bin** are all or nothing:
+    - A selection with a row that has no Bin at all (an agent, a service) greys the item: ⌘⌫ beeps, and the item's tooltip says why.
+    - A row that can't go just now (unsaved edits, an active agent) gets an alert that names why.
+    - A file's agent package goes to the Bin first, and comes back if the file can't follow.
+  - **Rename refuses** unsaved edits, an active agent, an open viewer or editor, and a name ending `.agent`.
+  - **Drags** (macs-10, item 084226; `AppModel+DragSource.swift`):
+    - **Every row** carries its item and the macrospace, in the private type `au.fjcp.fx-macroscope.item` (`ListDragItem`); a folder's item is empty.
+    - **A file or folder row** adds its file URL; **a folder agent's row** adds its package's.
+    - **Outside the app:** copy, move and generic, as the Finder's own drags; delete too (the Dock's Bin, which runs Move to Bin) when every row can go to the Bin.
+    - **A microspace, or a folder holding one,** offers copy alone outside the app: it never moves out of the macrospace.
+    - **Held back:** a drag offers nothing outside the app when it carries an agent that is working, waiting on an approval or an answer, open elsewhere, or in a state this version doesn't know. A folder or microspace holding such an agent's package is held back too.
+    - **What may move:** idle, asleep, paused (credit included), stopped, failed or inactive agents (`DragBlocker.reason`).
+    - **A popover by the row** says why, when the drag ends outside the app's windows.
+    - **Inside the app:** copy and move; the drop targets refuse a working agent's move.
+    - **On the strip or a side panel** (macs-27): any agent's row, working or not, places its item there, with nothing moved on disk ([several windows](several-windows.md)).
+    - **The list scrolls** (item 134109; `ListDragScroll.swift`, `ListOutlineView`, `ListHeaderView`) while any drag, a row's or the Finder's, is near its top or bottom, as the Finder's list view does.
+      - The bands are two rows (48 pt) deep, from the headings' bottom edge and from the list's bottom.
+      - The speed rises with closeness squared, to 1,200 pt/s at the edge; a resting pointer keeps scrolling.
+      - A drag over the headings scrolls up at full speed; the headings take no drop.
+      - The list and its headings take the private type as well as file URLs, so a row with no file (Macromail, the Pacer) scrolls the list too, and still drops nowhere on it.
+      - Tests: `ListDragScrollTests`.
+  - **Copy and paste** (item 103850; `ListOutlineView`, `ListNavigatorController`), with the list focused, as in the Finder:
+    - **⌘C** (Edit › Copy) writes what a drag writes, one pasteboard item per row, so the Finder can paste the files; enabled when a selected row has a file URL.
+    - **A shell row** still copies its command with ⌘C (macs-14, `ListNavigatorController+Copy`): that one `copy(_:)` tries the shell row first, then copies the rows.
+    - **⌘V** (Edit › Paste) copies the pasteboard's files into the first selected row's folder, or the macrospace root with none selected.
+    - **⌘⌥V** (Edit › Move Item Here, Paste's alternate) moves them.
+    - **The same path as a drop:** `dropVerdict` (option for a copy, command for a move), then one `apply`, so refusals, the detach question, new agents from copies and Keep Both behave alike.
+    - **A refusal's popover** shows by the target row, scrolled into view first.
+    - **Focus elsewhere:** ⌘V is what it was (composer text or image).
+    - **Not done:** Cut, undo, copying between macrospaces.
+    - Tests: `ListCopyPasteTests`, `ListDropTests`.
+  - **Drops on a row** (macs-11, item 084226; `AppModel+Drops.swift`, `MacsModel/SidebarDrop.swift`): files from the Finder and the list's own rows move or copy on disk.
+    - **The folder:** a folder, microspace or root row takes the drop itself. A file or agent row gives it to the folder that holds it, whose row shows the drop.
+    - **The operation, as the Finder's:** Option copies, ⌘ moves. Otherwise a move on the same volume and a copy across volumes.
+    - **A file goes with its agent's package** (`notes.md` with `notes.md.agent`): the package first, and put back when the file can't follow.
+    - **Refused, with no drop shown:** another macrospace's rows, a drop into the dragged folder or below it, a move to where it already is, a microspace or the macrospace's root.
+    - **An agent's package outside every microspace:** refused too, moved or copied (the macrospace's own folders).
+    - **Held back:** the drop shows, and letting go shows a popover by the row saying why.
+      - **A move:** an agent carried that may not move (as for drags), unsaved edits, a viewer or editor open on it, or a file agent's package without its file.
+      - **A copy that carries a package** (an agent's, a file's, or any in a folder): only before a harness that offers `new-agent-from-copy`. A copy across volumes counts, Option or not.
+      - **A copy of a file agent's package without its file:** always. The popover says to copy the file.
+      - **Carries a package** (`carriesPackage`): the package itself, a file's beside it, a folder agent's under a folder as the store knows it, or any package on disk inside a folder.
+      - **The search inside a folder is bounded** (`PackageScan`), since it runs on the main thread during a drag: it skips `.git` and `.build`, and a folder of more than 3,000 entries counts as carrying a package, so its drop is held back rather than lose an agent. Its answers are kept for 5 s.
+    - **Into another microspace:** an agent moves with its package. The rescan afterwards has the harness rename it if its name is taken there (`helper-2`), and restart it (maha-4, D13).
+    - **A name taken:** an alert asks Keep Both or Stop, as the Finder does. Keep Both numbers a file as the Finder does (`notes 2.md`, with `notes 2.md.agent`), and a folder agent's package as the harness names agents (`helper-2.agent`). A copy into its own folder is named `notes copy.md`, with no question.
+    - **Afterwards:** the selection and the root follow a move, the folders are read again, and the harness rescans for packages.
+    - **Detach on drag** (macs-12): a file agent's package dropped on its own on a folder's row, when the harness offers `attach-agent`.
+      - **The sheet:** "Detach “notes.md”'s agent from its file?", with Detach and Move (the default) or Cancel.
+      - **Detach and Move:** the harness detaches it (`detach-agent`), and its package, now `Untitled N.agent`, moves as any drop does. The file stays.
+      - **A refusal** (`agent-busy`, `held-elsewhere`, or another) shows in a popover by the row.
+      - **The popover** (103108): its content has a real size (`ListNavigatorController.dragRefusalContent`); a plain `NSView()` had none, and the bubble showed only its arrow.
+      - **Each refusal is logged** at info, category `list`: `drop refused: PATH: REASON`.
+      - **Tests:** `ListDropTests` (an open file is refused with words; a file just detached, or never attached, moves), `DragRefusalPopoverTests` (the size), `OutsideDragRefusalPopoverTests` (the shown bubble and its picture in `docs/screenshots/drag-refusal/`).
+      - **With other rows:** held back, saying to drag it on its own.
+      - **Before such a harness:** held back as a file agent's package without its file.
+    - **A copy becomes a new agent** (macs-12): after a copy, every package it made (a copied package, the one beside a copied file, any inside a copied folder) is sent `new-agent-from-copy`. Refusals are one alert, and each refused package stays a copy (see [file-agents.md](file-agents.md), Copy).
+      - **Listings that cross:** each microspace's listings are numbered as sent, and a reply older than the last one applied is dropped, so the rescan on coming to the front can't undo a newer listing.
+    - **Code:** `App/AppModel+AgentCopies.swift`; tests `AgentCopiesTests`.
+  - **Blank space** takes the Finder's files as the window does: folders open as before. The list's own rows dropped there do nothing.
+  - **The title bar,** over columns 1 onward: Back and Forward in one capsule, as Finder's (tour finding 52); the window's title, `macrospace — microspace — item` with a spaced em dash and no paths (111915, which replaced tour finding 53's root path); the agent filter (Selected, Attention, Active, All Agents, All Files, a segmented control since macs-8: [navigation-levels.md](navigation-levels.md)) just right of it, and the Tabs / Columns switch at the far right (tour finding 55). The root's name in a lozenge of its own went, since the title names the root (tour finding 56).
+    - **Favourites' right edge runs straight through the title bar,** as in Finder (macs-2, item 142137); the thin dark line down that edge stays.
+    - **AppKit draws it so itself:** the app links the macOS 27 SDK, so it gets the newer title bar, which starts at that edge ([hard-won-knowledge.md](../hard-won-knowledge.md#the-title-bar-follows-the-linked-sdk-5-dec-2026)).
+    - **No fix any more:** under the macOS 15 SDK the older title bar began 2 pt left of the dark line, and `TitleBarEdge` masked it (macs-2). It was removed in macs-26.
+    - **Tests:** `OutsideFavouritesEdgeTests` checks, at each width, that the title bar starts at the edge and that no title bar layer has a mask.
+  - **The Go menu,** after View (30 Nov, the tour's findings): Back (⌘[) and Forward (⌘]) alone. Show Next Tab and Show Previous Tab moved to the Window menu on 2 Dec.
+    - **Gone in macs-12:** Enclosing Folder (⌘↑) and Go to Folder… (⇧⌘G, umacs-4); the path bar's parents and Back are the way up.
+    - **The places** are column 0's rows alone, with no menu.
+  - **Revealing a row** (a favourite's click, a dropped folder) selects it as a click on it does: the agent shown before is no longer selected (bug 032702).
+    - A hidden row (`.git`, a git-ignored file) turns Show Hidden Files on under All Files; under the other filters it shows by being selected.
+    - A folder at the macrospace's top level is selected like any other row (bug 032702).
+    - When the filter doesn't list it (an idle group under Active, one off the selected path under Selected), its first microspace in the rows' order is selected instead, so the folder and that microspace show (043404, `revealTreeRow`). One holding no microspace opens.
+  - **The overflow:** when the window narrows, the Tabs / Columns switch goes into the overflow before the filter.
+  - **The path bar** (fl-macs-4, item 113452), at the foot of column 1: the names from the macrospace down to the selected row, with chevrons between, each with its row's icon (item 235545, as Finder's).
+    - **With no row selected,** or one the list doesn't show, it runs down to the root.
+    - **A service** is named under its Services group (2 Dec, svc-macs-3): `Omniservices › Pacer` for a top one, with no macrospace before it (item 125622); `fx-agents › Macroservices › Macromail` for the macrospace's.
+      - **Built from the service's id,** not the listed rows, so it holds with the group closed or under a folder root (`servicePath`, `serviceScopes`).
+      - **A selected group** is named the same way: `Omniservices`, or `fx-agents › Macroservices`.
+    - **A click on a row's name** selects that row.
+    - **A click on a name above the list's rows** makes it the root, as a visit, so Back returns.
+    - **A name above the root** shows the count of agents under it, outside the root, that need you, with a dot in the most urgent one's colour.
+    - **When it narrows,** the middle names go first, then all but the last.
+    - **A last name too long even then** is cut short in its middle; the bar never widens the column.
+    - **A right-click on a name** (or its count) opens that row's menu, as a right-click on its row in the list does (tour finding 100, item 135231). Rename… is only on a name the list shows. A name above the list gets its node's menu.
+  - **The status strip,** under the path bar: a bar, the % used and the reset time per usage window (5-hour, Weekly ...), from the active account's figures ([usage limits](usage-and-account.md)). A narrow column keeps every window's bar, the five-hour and the weekly side by side, each with its reset time; only the labels go, and the tooltip names them (macs-6, finding 101: before, it kept the pacing window's alone).
+    - **Narrow,** it keeps only the window that sets the pace.
+    - **Words at its left:** Emergency in red while agents are switched (a click shows the Pacer); Quota again in green; Resuming with its count (a click shows the Resumer pane).
+    - **No figures yet** in grey until an agent reports some.
+    - **The full gauge** and the accounts' lines are in the Pacer's pane ([usage and account](usage-and-account.md)).
+  - **Not yet:** a relink drop.
+
+- A navigation column runs down the left-hand side of every window, instead of tabs across the top.
+- The navigation column is a tree of the macrospace's folders, explorer style (v1.29.1, the human): the macrospace folder at the top; then, as its first child, the Mailer row (a pseudo-folder, styled as its own row, not as a folder); then the folders and microspaces nested as on disk, in walk order. A folder shows only when a microspace is somewhere inside it, so the tree holds the microspaces and the folders on the way to them and nothing else (no empty or excluded folders, and a microspace's own subfolders only while a session works in one: see sessions in subdirectories below). Every row has an icon in one column after the chevron's (v1.30.6, the human's picks from arch's `sidebar-icon-options.png`, all outlines): the macrospace three stacked cubes (`circle.hexagongrid` until the chunkier icons, 30 Nov), a folder `folder`, a microspace `cube`, the Mailer `gearshape` (since 27 Nov; `tray.2` until then), an agent session `sparkles` and a shell `terminal`, so every name at one depth starts in the same place. Folder rows show the icon and the directory's name (the root's bold; v1.29.5 had dropped the folder icons); since the quieter navigation column (v1.47.0; fx-agents-arch backlog `20261111062351-quieter-sidebar`) a folder's name is in the secondary grey, a microspace's in the primary colour at regular weight, and a session's at medium, so the eye goes to the sessions. The tree is compact (v1.29.5, the human's ask): every row is one line, with no divider lines; since 27 Nov (macs-12, item 20261127044935) its rows follow System Settings › Appearance › Sidebar icon size as Finder's do (the row height, the icon, its gap and the font; Small is the old compact look), with each level's indent wide enough that a child's chevron stays under its parent's icon, and the state icon growing with the row; a session row reads its kind's icon, title, then at the trailing end the row slots (27 Nov, backlog 20261126223429: fixed-width slots in one order, blank where a row has nothing, so every mark keeps its column: an open file's ✕, the progress bar, started-by, background commands, mail (an undelivered envelope, else the recipient envelope, in one slot), time (the idle time, a limit's time to lift, a file's editor mark), state; a row draws from its first used slot rightward, so the columns align at the right edge; `Views/RowSlots.swift` has the table), before that the mail marks (v1.110.0, the human: the directory a shell or conversation works in, `$/` or `$/docs/` since v1.29.18, no longer shows on the row, since the tree puts the row under its directory; it is in the title's tooltip), the idle time and, at the far right, the state icon (v1.29.7, the human: the activity dot went, and the state icon wears the dot's colours and its halo while output is arriving; v1.30.6, the human: it moved from left of the title to the far right, its colours and meanings unchanged), and the Mailer row is drawn as an agent's row (27 Nov, backlog 20261124114954): the cog `gearshape` in the icon column, its name, then in the row slots the held count (background), the inbox total (time) and, until 1 Dec (navigation states macs-3), a status dot (state) in the state's colour, haloed while it moves mail (the last delivery in its tooltip; from v1.29.8 to 27 Nov it had no dot and wore `tray.2`; the icon sits in the icon column, so "Macromail" starts where the top-level folder names do). Every row with children has a disclosure chevron, always drawn at the same bright grey whether or not the window is key or the pointer is over the navigation column (v1.29.10, the human: AppKit's own chevrons dimmed in both cases, so MACS draws its own; a click on the chevron opens or closes the row, and since v1.30.25 so do the ←/→ keys, as in Finder (see the arrow keys below); v1.29.11, the human: a few points more between every row's leading glyph and its text, now its icon); everything starts expanded, and what's collapsed is kept in this Mac's settings for the macrospace, so it comes back the next time the macrospace opens. A collapsed row wears an orange dot while something inside it needs attention — a session asking (a question or an approval), mail waiting for one of its conversations, or (on the root) a held Macromail message — so collapsing hides nothing that's waiting. Within a microspace the active rows come first, then the inactive ones (v1.29.22, the human), each group sorted by the short name each row shows (v1.29.12, the human): conversations, fresh sessions and shells together, in Finder's natural order ("Session 2" before "Session 10", case-insensitive), two rows of the same name kept in conversation-id order, so a row moves only when its name changes or it starts or stops, never with its other state changes. Mail's fallback recipient is still the newest conversation (newest `last-active`: MICA's record; else the newest segment's last entry; else the conversation's stamp), not the first by name. No dragging: the order is the disk's.
+- **The navigation column's look** (macs-4 part 2, v1.199.0; fx-agents-arch's design 5, D3 and D4): as Finder's navigation column, on the system's glass with no fills of its own.
+  - **No sections** (bug 032702, 4 Dec): a group folder (`_common`, `scopes`, ...) is a row like any other, nested as on disk; the section headers are gone.
+  - **Rows:** the system's own navigation column row height, at the Sidebar icon size the user picks (macs-12; small until 27 Nov), no taller minimum of MACS's.
+  - **Icons:** in the accent colour; the macrospace's in the window colour, where it has one. Hidden and greyed-out rows at 55%.
+  - **Selection:** the system's own.
+  - **Chevrons:** smaller and quieter (9 points, medium, the secondary grey), turning in 0.15 s; their column is 12 points.
+- **A conversation's row** shows its short ID (the slug, else the stamp's time) until its session runs, then whatever MICA titles it. An inactive row has a hollow circle and its last-active time; one held by MICA in another app (fx-microscope, a terminal: its `mica.lock` names a live process that isn't one of this window's) has a lock glyph and says "Active in another app". The microspace's mail recipient carries a grey envelope, filled when the human nominated it (Receive Mail) and outlined while it follows him (v1.30.4); a row whose mail couldn't be posted carries an orange envelope with a badge (v1.29.7: it was an orange raised hand, so the hand now only ever means "needs approval"). Both sit at the trailing end, just left of the idle time and the state icon. **Move to Bin** (v1.124.0 as Delete Agent…, then Move Agent to Bin… until macs-15; 084233), last but Archive in the row's menu for a running or an inactive conversation (hidden while another app holds it), and File › Move to Bin, asks first, naming it, with a destructive Move to Bin button; the harness stops a running session on it and moves its package to the Bin, where the Finder's Put Back can usually bring it back, and the row goes. A refusal shows as an alert ("Couldn’t move “manager” to the Bin"; "Couldn’t move 2 of 3 to the Bin" for several). An agent whose answer names no Bin went for good (an older MICA, or not on macOS; 093940): an alert says "“manager” was removed for good" and that Put Back can't bring it back. Microspace rows have no `+` button (v1.29.7): their context menu's New Agent items cover it.
+  - **A folder agent is named by its package from the start** (013530): `engineer.agent` reads `engineer` as soon as the listing or the session's summary names the package. That is before its `agent.json` holds a name or MICA announces a short id (`Session.title`, `Conversation.packageName(of:)`).
+  - **A file agent keeps its short ID:** its package is named for its file (`notes.md.agent`), not for the agent (`Session.isFileAgent`: the listing's `about`, or the running session's attached file).
+  - **So do a name clash and a copy:** they answer to their id and stamp, not to the name they share with another agent.
+- **`/restart` keeps the window** (v1.125.0; fx-macroharness 1.97.0): when a session's MICA asks to be restarted and the harness relaunches it, the window and its navigation column row move to the new session at once, with no "session ended" state and no new window; the transcript carries on, and the new session's history replays as usual. If the relaunch fails, the session ends as it always did.
+- Each session's entry carries more information than a tab title can hold:
+  - a title: the session's hand-given name when it has one; otherwise whatever the session last set as its terminal title (MICA puts the conversation ID there and updates it on `/switch-convo`), else its package's name, else its announced conversation (a protocol session, until MICA paints a title). An agent with none of these is `new-agent`, never "Agent N" or a number (macs-1, below). Once MICA exits, the title's leading activity icon is dropped, because it's stale. A shell running a command (macs-1, 28 Nov, v1.221.0; backlog `20261128054502`) keeps the name it had at its prompt (its custom title, else the title it set at the prompt, else "Shell N"), and the command, the title it sets while running, goes in the row's tooltip ("Running: …"); the state icon says it is working.
+    - **An agent's row comes only from the listing, and goes by its package folder's name** (macs-1, 142505, 142506, 142507; fx-agents-arch's `docs/designs/2026-12-07-142505-agents-tree-windows-layouts-design.md`, "The identity rules"; it replaces 113130's hiding of unnamed agents):
+      - A session the harness runs joins the row of its node: the row whose harness session is the node's `session`, else the row whose package is the node's id (`SidebarNav.claimSessions`). Never by a name the row goes by.
+      - A running session with no row yet waits for its node (`attachUnwatchedHarnessSessions`): the app makes no placeholder row for it, and an agent row no node took is listed nowhere (`logUnclaimedRows`). A debug line (category `agent-rows`) says so.
+      - A row's name is its package folder's name; a package with no name is `new-agent` (miha-1), so nothing is named by a number. A row with no package says `new-agent`; an old-store agent keeps its saved slug.
+      - A row sits where its package is (`navAgentPlace`: the node whose `session` the row runs, else the node with its package): there is no home and no working directory. A row with no package (an old-store agent) and no node sits at its microspace's row.
+      - Opening an agent package picks the live agent over a failed start of the same name (`AgentPackageOpen.row`).
+      - Tests: `AgentNameFromStartTests`, `NavTreeSidebarTests`, `AgentsAwayFromTheirFolderReproTests`, `KeptAwakeRelaunchReproTests`.
+  - **The working state pulses** (macs-1): a Working row's state icon pulses, as on the phone (`symbolEffect(.pulse)`, repeating while it works).
+  - **The working cog** (29 Nov, macs-11; fx-agents-arch's `docs/2026-11-29-shell-composer-and-working-cog-design.md`; fx-scopekit 10.0.2's `WorkingCog`): Inactive, Idle and Working show the cog in the state slot, for agents, file agents and shells.
+    - **Its looks:** grey and still when inactive; blue and still when idle (a shell at its prompt); pulsing while it works (a shell running a command).
+    - **Its kicks:** each output (`recordActivity`, a file agent's `outputAt`) spins a working cog once; kicks while idle or inactive are ignored.
+    - **Its wake-ups:** the kick is rounded down to `MicaTranscript.pulseRedrawInterval` (`SessionRowPresentation.cogKick`), so the cog moves at most that often.
+    - **Kept apart from the list** (115118): the last output is the store's, a clock per session (`MicroSpaceStore.lastActivity`), not a field of `Session`. It moves at most once per `pulseRedrawInterval`. So output wakes only the rows that read it, never what watches the whole session list.
+    - **Its size:** `RowSlot.cog`, 14 / 16 / 18 at the small / medium / large sidebar icon size. The transcript's working line takes the same size ([transcript](transcript.md), item 131522).
+    - **The halo is gone:** the 3-second ring while output arrived was removed with it; every other state keeps its SF Symbol.
+  - state: Starting until MICA first prints or states itself; then Working, Waiting for you, Needs approval or Paused, from the session's stated activity — the enum MICA's column decoded (a protocol session: MICA's `title` events plus its open gates, off the wire; a terminal one: the same vocabulary, parsed from the activity icon at the start of the title it composes — ⏳, ❓, 🛑, ⏸️ — pause means the user hit Enter three times at a blank prompt; a shell the human paused is a label only, since v1.30.27: Paused until 1 Dec, Asleep since macs-1), or plain Idle for a session that has stated nothing (Running until the agent-states design, 29 Nov). The state shows as a tinted SF Symbol left of the name (v1.29.5; right of it from v1.23.0, and state text under it before that), keyed on the session's status (`Session.status`, the one table the phone's word is also mapped from) so shells are covered; its colour (v1.29.24, the human) is the shared table both apps draw (MacsSharedCore's `SessionStatusKind.tone`, MacsShared's `StatusTone.color`): orange for Needs approval and Waiting for you only, green Working (MICA mid-turn, a shell running a command), muted blue idle (Idle: MICA or a shell at its prompt), yellow Starting, red Failed, a non-zero exit or Ended, and the same opaque idle blue for Paused (Asleep), a clean exit, Inactive and Active in another app (scopekit 12.3.0, item 105115; grey, secondary and tertiary before); the list foot's badge dot takes the same palette; the words survive as the glyph's help text and the row's VoiceOver label; a shell also knows where it is — MACS's ZDOTDIR shim makes zsh report its working directory (OSC 7) every prompt, and the row's tooltip shows the directory's tail (v1.110.0; the row drew it before); an agent session launched in a subdirectory of the microspace (a subdirectory row's context menu › New Agent, 17 Nov; before that the microspace's menu had New Agent in Subdirectory… with a folder picker, v1.23.0) has that directory's tail in the tooltip the same way, and it restarts there like a shell; then Exited, Exited (code) or Ended (only exit 0 is clean: a non-zero code, or none, is red; since v1.30.24 the phone is told how a session ended, so it can colour it the same)
+  - **Limited** (26 Nov, macs-7 part 1, v1.203.0; fx-agents-arch's `docs/2026-11-26-limits-and-cold-resume-design.md`, Part 6; fx-scopekit 7.5.0): an agent at its prompt and held by a usage limit (its live channel's summary, or an unwatched run's) shows an orange hourglass, its words from scopekit's `LimitStatus.words` ("Limited · until 14:05", "Limited · out of credit", "Limited · at its spending cap", or plain "Limited") as the glyph's help and VoiceOver label; since 30 Nov (item 121617, fx-scopekit 11.2.0) the words name the Claude account the limit is on, in brackets ("Limited (anthropic2) · until 23:40"), and leave it out when the harness doesn't say, on a file agent's row too; since the row slots (27 Nov, backlog 20261126223429) the time slot shows how soon the limit lifts ("30m", "now") in orange, in the idle time's place, and the idle time when no reset time is known; an ask or a turn outranks it, and an ended session is never Limited. It marks the collapsed microspace and macrospace rows as needing attention, but neither the Dock badge nor a notification.
+  - **Waiting for a slot** (28 Nov, pace-macs-1, v1.218.0; fx-agents-arch's `docs/2026-11-28-pace-to-quota-design.md`; fx-scopekit 7.17.0's `PaceHold`): an agent at its prompt that the harness holds back to keep to the usage pace (its live channel's summary, or an unwatched run's, `held`) shows a clock glyph and scopekit's words, "Waiting for a slot", in the neutral idle tone, not Limited's orange; it reads before a usage limit (3 Dec, fx-agents-arch's `docs/2026-12-03-held-limited-row-design.md`), so a held, limited row carries no attention mark; an ask or a turn outranks both.
+  - **Held** (Stopped until 4 Dec, fx-scopekit 20.5.0; 29 Nov, as-macs-3, backlog 062107; fx-agents-arch's `docs/2026-11-29-agent-states-design.md`; fx-scopekit 10.0.2's `AgentStop`): an agent asked to stop after its turn (its summary's `stop`) reads "Working · held after this turn" while the turn runs; once it ends, the row reads Held (`stop.circle`; its icon's disc is a pause) until Carry On, ahead of a limit, a hold or sleep. An inactive agent whose listing carries a stop mark, pending or done, reads Held too, ahead of Inactive (110258; the listed stop, in `session-lifecycle.md`). The human, any agent, or the agent itself may stop an agent. The words and glyphs are scopekit's `SessionStatusKind`, so the phone reads the same.
+  - last activity timestamp: "now" under a minute, then minutes, hours or days — no seconds, because the navigation column repaints every 10 seconds rather than every second (an idle window stays idle); the label has a fixed width so rows don't jiggle as it changes; the cog's kicks come with the session's own changes, independent of the repaint
+  - **The list's Last Active column words it** (30 Nov, macs-22; fx-agents-arch's navigation columns design, finding 83):
+    - It takes the longest form that fits, trailing: "21 minutes ago", then "21 min. ago", then "21m" (`RelativeTimeLabel`, `ViewThatFits`).
+    - A limit's lift time reads "in 30 minutes", "in 30 min.", "30m".
+    - One unit, as the compact form counts: 30 days reads "30 days ago", never "4 weeks ago". The words follow the Mac's language.
+    - The column opens wide enough for "59 minutes ago" (`ListNavigatorController.timeWordsWidth`). A saved width is kept.
+    - A double-click on its divider fits the longest words on screen, full form (1 Dec, item 003908; it fitted the opening room before).
+    - The sidebar's fixed slot keeps the compact form.
+    - Code: `SessionRowPresentation.relativeTime(_:now:style:lift:locale:)`. Tests: `SessionRowPresentationTests`.
+  - the microspace name is the group header, not repeated per row (MICA never reports a working directory, so rows don't show one)
+- **The Mailer row** (named Macromail until 3 Dec) is the macrospace root's first child in the navigation column, above its folders and microspaces: the window's mail mover (see [macromail](macromail.md)). It shows the mover's state — Off (the empty window), Starting, Watching, Holding (a message is held), then Ended, or Exited (code) / Couldn't start / Protocol N unsupported — a count of held messages, and, while the mover runs (Watching or Holding), the total of the messages in every microbox's inbox in the state word's place ("3 messages", v1.166.0, the human: a count, not just "Watching"; live from each of the mover's reports, and the state named in its tooltip), the time of the last delivery, and, since 27 Nov (backlog 20261124114954), an agent's look: the cog in the icon column and a status dot in the state slot, in the state's colour, with the working halo while it delivers (it wore isoscope's `tray.2` from v1.30.3). The icon is plain grey like the other rows' icons; the dot and the column header's state carry the state's colour (v1.30.9, the human): Watching in exactly a working session's gearshape colour, Starting yellow, Holding orange, a failure red, Off and Ended grey; the column's header colours its state the same way. Its context menu has Deliver Now, Restart and Show in Finder.
+- Clicking a session focuses its terminal in the terminal area; clicking a microspace, folder, Notes or file row empties the content area (tour finding 75, item 004233, below).
+- **The arrow keys in the navigation column** (v1.30.25, the human, fx-agents-arch backlog `20261106121122-macs-arrow-expand-collapse`: as Finder's list view), only while the navigation column has the keyboard, never while the composer or a terminal does. A "folder" here is any row with a chevron (the macrospace, a folder, a microspace); folder rows can be selected (clicked, or reached with ↑/↓):
+  - **The macrospace's or a microspace's row** (30 Nov, tour finding 75, item `20261130135234`): selecting it empties the content area, which shows the space's name and icon; in the "(no macrospace)" window the root shows that window's dashed circle, not a macrospace's folder.
+  - **Every other tree row** (2 Dec, item 004233): a folder, a directory, Notes or a file with nothing open on it empties the content area too, never leaving the last agent showing. Each shows a large symbol, its name and a line:
+    - a folder or directory: `folder`, "A folder"
+    - Notes: its own `note.text`, "Notes: double-click to open them"
+    - a file: `doc`, "A file: double-click to open it" (no Quick Look preview)
+  - **Code:** `AppModel.clickTreeRow`, `placeholder(forTreeKey:)`, `selectedPlaceholder` (`RowPlaceholder`); `ContentView`'s placeholder. Tests: `SpaceRowSelectionTests`, `SidebarFilesTests.aDirectoryOrFileRowShowsItsPlaceholder`.
+  - **→** on a collapsed folder opens it; on an open one, or a conversation, does nothing.
+  - **←** on an open folder closes it; on a closed folder, a conversation, a shell or Macromail, selects the row it's in.
+  - **⌥→ / ⌥←** open or close the folder and every folder and microspace inside it.
+  - **⌘→ / ⌘←** (and ⇧, ⌃) do nothing, as Finder's list view lists no such keys.
+  - **↑/↓** move the selection as before, now stopping on folder rows too.
+  - Opening and closing is kept as a chevron click is, in this Mac's settings.
+- **Several rows selected at once** (the human, 16 Nov, fx-agents-arch backlog `20261116051946`): the navigation column selects as Finder's list view does, and a right-click on the selection offers the actions that make sense for all of it. No hub call is needed: every action loops the single-row calls.
+  - **The gestures:** ⌘-click toggles one row; ⇧-click selects the range from the last click; ⇧-↑/↓ extends it; ⌘A (with the navigation column holding the keyboard) selects every row that can be selected; a plain click selects that row alone, and a plain ↑/↓ leaves the multiple selection for a single row, as the list's own arrow handling does. ←/→ do nothing while several are selected. A ⌘- or ⇧-click only selects: it opens no file or viewer, and moves nothing in the content columns.
+  - **The content columns** keep showing the row that was selected first (its session, file or viewer); the other selected rows are highlighted but not shown. A plain click, or an action that selects something (a session it starts), ends the multiple selection.
+  - **A right-click** on a selected row opens the menu for the whole selection. On a row that isn't selected, it opens that row's own menu and leaves the selection alone (tour finding 94, item 135231; `ListNavigatorController.menuRows`). Each item acts on the rows the menu opened for, never on the selection read when it is chosen.
+  - **The menu** starts with a greyed note naming how many rows are selected, then the actions common to every selected row, in the order of the table below.
+    - **The rule (105349):** an action is listed when every selected row's type offers it.
+    - **Greyed out:** it is greyed unless every row can take it now. It never skips rows quietly.
+    - **A mixed selection** offers only what every row offers. A folder and an agent get Open With, Show in Finder and Move to Bin.
+    - **Nothing in common:** a row with no menu of its own (the macrospace's root, Macromail, an orphaned conversation) leaves none.
+    - **Then** the menu is the count line and one greyed line, "Nothing applies to all N rows".
+    - **One agent type:** a live and an inactive agent are the same type. Restart, Pause, Wake, Stop After This Turn, Carry On, Stop, Archive and Duplicate are listed for any mix of them.
+    - **A file's agent row** counts as its live agent, or as a stored document agent when it has none.
+    - **A stored document agent** has no Show in Finder or Open With, as it has no folder of its own.
+    - **Move to Bin** is one item for files, folders and agents.
+    - **With agents** in the selection it asks one question for all rows. Cancel bins nothing.
+    - **A row that can't be binned** refuses the whole move before any question.
+    - **Also for several rows:** Duplicate and Add to / Remove from Favourites (every row already a favourite removes them).
+    - **Open With** stays in a mixed folder and agent menu.
+    - **Wake** on several stopped agents asks the stop-lift question once, as Start and Restart do.
+    - **Single-row:** Rename…, Keep Awake (a tick that flips each agent), Receive Mail, Clear Custom Title, Resume, Relink, a file's Open in Viewer/Editor, Open in New Window, Move to Trash…, New Microspace….
+    - **Also single-row:** every item needing a picker or a choice, and a file agent's Attach and Detach.
+  - **Which actions, by kind of row:** a session or viewer row that its microspace shares (a microspace with exactly one) counts as that session or viewer.
+
+    - A live and an inactive agent are one type (105349): its items are listed for both, and greyed when a row can't take one now.
+    - A stored document agent (a file's agent row with no live agent) offers only Start, Archive and Move to Bin.
+
+    | Action                                    | Microspace | Folder | File | Agent (live or inactive) | Stored document agent | Open viewer or editor |
+    | ----------------------------------------- | ---------- | ------ | ---- | ------------------------ | --------------------- | --------------------- |
+    | New Agent                                 | yes        |        |      |                          |                       |                       |
+    | Start                                     |            |        |      | yes                      | yes                   |                       |
+    | Restart                                   |            |        |      | yes                      |                       |                       |
+    | Pause (a microspace's: Pause Idle Agents) | yes        |        |      | yes                      |                       |                       |
+    | Wake                                      |            |        |      | yes                      |                       |                       |
+    | Stop After This Turn                      |            |        |      | yes                      |                       |                       |
+    | Carry On                                  |            |        |      | yes                      |                       |                       |
+    | Stop Now                                  |            |        |      | yes                      |                       |                       |
+    | Archive                                   |            |        |      | yes                      | yes                   |                       |
+    | Duplicate                                 |            | yes    | yes  | yes                      |                       |                       |
+    | Add to / Remove from Favourites           |            | yes    | yes  |                          |                       | yes                   |
+    | Open                                      |            |        | yes  |                          |                       |                       |
+    | Open With ▸                               | yes        | yes    | yes  | yes                      |                       | yes                   |
+    | Show in Finder                            | yes        | yes    | yes  | yes                      |                       | yes                   |
+    | Remove from Window                        | yes        |        |      |                          |                       |                       |
+    | Move to Bin                               |            | yes    | yes  | yes (a conversation's)   | yes                   | yes                   |
+
+  - **Starting in many:** New Agent on microspaces, and Start on conversations, start one session per row, in the navigation column's order (top to bottom), each where a single start would put it (a microspace's new session in that microspace; a conversation resumed by name). The last one started is selected, which ends the multiple selection. A failure (a conversation another app holds, a microspace that has gone) doesn't stop the rest: they are reported together in one alert, naming each row and why.
+  - **Asking once:** Stop Now, Restart and Remove from Window ask once for the whole selection when any of its sessions is live, saying how many and naming them; Move to Bin on agents always asks once, saying how many, naming them (a file's agent as "the agent for “plan.md”", and saying every file stays: v1.166.0), with one destructive Move to Bin button. Cancel does nothing. Failures of any action are reported together in one alert.
+- **The shown session is revealed and highlighted** (v1.29.9, the human): whenever a session becomes the one in the content columns, however it got there (a click, New Agent/Shell Session, a notification clicked, `macs <path>`, the saved selection when the macrospace opens), every collapsed folder and microspace above it opens, saved as a click on its triangle would be, and its row scrolls into view. The row is the navigation column's selection, always in step with the content columns. Showing Macromail opens a collapsed root the same way. Mail starting a session never selects it, so it reveals nothing; a collapsed row's attention mark still says where to look.
+- **The window keeps its layout** (30 Nov, macs-7, tour finding 81; item 135236): each macrospace's window opens as it was left.
+  - **The columns:** Favourites' width, and whether it is hidden; the list's width; the list's columns, their order and widths.
+  - **What is open:** the folders expanded or collapsed above the microspaces, per macrospace.
+  - **Inside a microspace:** what is open there is kept against the microspace's own path, so it comes back in any macrospace that shows it.
+    - A microspace found on a later rescan brings its rows in; one already in the window keeps what changed since.
+    - A scratch microspace keeps none of its own: what is open inside it stays the macrospace's.
+  - **The selection:** a session, a conversation, a file, or one of the window's own places (the Mailer, the Auditor, the Pacer, Providers, MCP, the Locator).
+    - A place that isn't there yet (the Auditor before the harness offers it) is shown once it comes.
+    - A place the window doesn't have (the Pacer with no harness) is skipped.
+    - A file since deleted puts back its microspace's row instead.
+    - A place still waiting gives way to anything shown meanwhile.
+- **Starred agents** (26 Nov, UX wave 4's macs-2, backlog `20261124063355`; fx-scopekit 7.2.0): the human stars an agent by asking it (`/star`, `/unstar` in MICA); MACS has no menu item for it. A starred agent's row comes first within its group (the active ones, then the inactive ones, each still in its usual order), with a small yellow star after its title ("Starred" on hover and to VoiceOver); a file's row likewise, by its agent's star, among its folder's files, whether its agent is awake or asleep. The star is the same live and after the agent goes inactive.
+- **The emergency badge** (29 Nov, em-macs-1): an agent on the emergency provider has a small red `emergency` capsule after its star, on its row and its file's row ("on the emergency provider" to VoiceOver; the provider in its help). The footer's emergency line and the other accounts' lines are in [usage and account](usage-and-account.md).
+- **A row's time in its menu** (26 Nov, UX wave 4's macs-2, backlog `20261125131707`; a hover until 29 Nov, macs-3, backlog `20261129012430`): a transcript row's right-click menu opens with greyed lines giving its date and time, with the offset (`2026-11-26 13:42:07+11:00`; the weekday follows with scopekit's `menuStamp`), and on a turn's last row the turn's usage; a transcript reloaded from disk shows the same as a live one ([transcript](transcript.md)).
+- **A link offers its row's menu** (29 Nov, macs-1, backlog `20261129030947`; its row's plan since macs-12): a right-click on a link to a file or folder of the window's microspaces offers what that row offers ([windows and menus](windows-and-menus.md)).
+  - Open in Content Panel opens the file at the link's line (macs-16).
+  - A link to a folder has Open in Navigation Panel (macs-16).
+  - The link keeps its own Open Link and Copy Link below them.
+  - A file that exists outside the window has Open With ▸ and Show in Finder, then Copy Link; Open With ▸ only for a document ([link policy](link-policy.md), 205003).
+  - A missing file or an anchor has Copy Link alone; a web or mail address, Open Link and Copy Link; any other scheme, Copy Link alone.
+  - In a transcript and in a Markdown viewer. macs has no editor preview, the other surface item 030947 names.
+  - Every item has a menu bar item of the same title, bar the link's own (macs-17's title test).
+  - FXIsoscope's links are unchanged.
+
+
+## How it is built
+
+- **The Finder look's window** (macs-3, AppKit 4):
+  - `MainSplitViewController` has three items: `FavouritesColumnView` hosted as a plain item (AppKit's sidebar item until 160821), `ListNavigatorController` as a content-list item, and `ContentView` hosted as the detail.
+  - `ListNavigatorController` (`Views/`) is an `NSOutlineView` over `AppModel.listItems`, nested by `ListNode.tree`; when the rows' shape changes it keeps the nodes of rows that stay and applies the change with `removeItems`, `moveItem` and `insertItems`, else it updates its nodes in place.
+  - **The cost of a pass** (item 144653; fx-agents-arch's `docs/analyses/20261206233600-144653-sidebar-tree-rebuild-cpu.md`):
+    - **At most ten passes a second, fewer for a costly pass:** `track()` runs the next pass no sooner than `AppModel.sidebarRebuildGap` after the last one ends (`scheduleTrack`). So a pass longer than the gap still leaves the main thread the gap free. A burst of changes is applied once, at the gap's end, as the model then is.
+    - **The gap:** at least 100 ms in the app, and 3 x the last pass's cost when that is more (item 092456: a pass of 80 ms waits 240 ms, so passes take at most a quarter of the main thread; `ListNavigatorController.gap`) (`WindowManager.sidebarRebuildGap`, set by `AppDelegate`; the human: up to 100 ms of lag is fine). None in the tests, so a test's list follows each change at once.
+    - **Under strain the gap doubles** (item 042033): while `MainThreadWatchdog.lastHang` is under 5 s old, or `ProcessInfo.thermalState` is serious or critical (`ListNavigatorController.isStrained`).
+    - **Why:** a hang stops the main thread already, so fewer passes leave it more room.
+    - **The idle linger** starts a pass only when a row's linger really ended since the last tick (`MicroSpaceStore.lingerEnded`), so duplicate ticks start none.
+    - **The levels:** `navTreeChanged` asks for the open rows' levels through `scheduleNavLevelsSync`, once per gap.
+    - **The viewers:** `SidebarNav` groups the files' viewers once per build (`sidebarViewersByFile`), not once per file row.
+    - **Only the changed rows:** a pass that keeps the shape redraws Name, State and Working In only for the rows whose cells would show something else (`rowsToRedraw`, which compares `ListRowLook`, `ListRowState` and `WorkingInCell`). A pass that changes the shape redraws every row.
+    - **Not the items:** a `SidebarItem` doesn't carry its agent's state (the cells read it from the model), so equal items don't mean nothing changed.
+    - **The log:** a minute of at least one pass a second logs a `list` line with the passes, their mean cost and the longest.
+    - **Tests:** `SidebarRebuildGapTests`.
+  - **The cost per agent** (item 115939; fx-agents-arch's `docs/designs/2026-12-11-115939-agent-count-load-design.md`, steps D and E):
+    - **An index of the rows:**
+      - `MicroSpaceStore` keeps each row's position and each microspace's rows' positions.
+      - They are rebuilt only when rows come, go or move (`reindex`).
+      - `session(_:)` and `sessions(in:)` use them, not a scan of every row.
+    - **One set of lookups per microspace:**
+      - `SidebarNav.claimSessions` builds `RowLookups` once per microspace per pass: by harness session, package, normal package, conversation and stamp.
+      - A node then costs a few lookups, and `WorkdirForm.normalise` runs once per row.
+      - `NavAgentPlaces` is keyed the same way (`byNormalID`, `byStamp`), so `navAgentPlace` scans no nodes.
+      - The match is as before: harness session, then package or conversation id in one pool, then stamp; the live row of two; the tree's order decides ties.
+    - **A pass that would change nothing doesn't run:**
+      - `track()` reads the rows with `MicroSpaceStore.untracked` and watches `sidebarRevision` instead.
+      - The revision goes up when a row changes in any field but those `Session.differsInSidebar` leaves out (`lastNotification`, `banneredThisAsk`, `packageEvent`), or when rows come, go or move.
+      - A field added to `Session` counts as shown until it is listed there.
+    - **Rescan on coming to the front:**
+      - `rescanPackages(onlyChanged: true)` asks `RescanBook` which microspaces to rescan: those whose root folder (where a new package appears) or old-store agents folder has a new modification time.
+      - The first rescan, and one every ten minutes (`RescanBook.fullEvery`), take them all, so a package moved into a subfolder is caught.
+      - A drop or an agent copy still rescans all at once.
+    - **Tests:** `MicroSpaceStoreIndexTests`, `NavTreeRowLookupsTests`, `RescanBookTests`.
+  - **Row height:** `ListNavigatorController.rowHeight`, 24 points since 1 Dec (item `20261201002827`; 22 before). The cells centre their icons and text vertically, so every column follows it.
+  - **Headings' height:** `ListHeaderView.height`, 29 points since 1 Dec (item 112531; AppKit's 28 before): a column header's 28 and the 1 pt divider under it, so the line under the headings meets the line under the content panel's title. `HeaderLinesTests` checks the frames; `OutsideHeaderLinesSnapshotTests` checks the pixels and saves `docs/screenshots/header-lines/header-lines.png`.
+  - **Widths** (item 232611): `columnAutoresizingStyle` is `.noColumnAutoresizing`. `fillWidth(to:)` sets the last column other than Name by `fillerWidth(_:minWidth:columns:clip:)` when the clip view's frame changes, a column is resized (`outlineViewColumnDidResize`) or hidden. `outlineView(_:sizeToFitWidthOfColumn:)` answers the divider's double-click; `ListHeaderView` handles a heading's. Both use `fittingWidth(of:)`: `ListNameCell.fittingWidth` per row, at its indent; for State, Working In, Last Active, Kind and Role, the words of the rows on screen; or a slot's width plus 8; and the heading's own width. `fillWidth(to:)` leaves `trailingGutter` free at the right.
+  - The model side is in `App/AppModel+ListNavigator.swift` (`listDisclosure`, `listRowLook`, `listFileURL`, `ListColumn`); a slot column hosts `ListSlotCell`, the sidebar row's slot alone. State hosts `ListStateCell`, with `AppModel.listState(of:)` (`App/AppModel+ListState.swift`). Kind hosts `ListKindCell`, with the words from `AppModel.listKind(of:fileKinds:)` (`App/AppModel+ListKind.swift`); tests in `ListKindTests`.
+  - **Row icons:** `ListRowLook.rowIcon` and `agentIcon` carry the looks; `ListNameCell` draws them with two `RowIconView`s. A file's agent's row has its live attached session's look (`SessionRowPresentation`), else the inactive outline (103935).
+  - **State's default:** `loadView` hides it before setting the autosave name when `hasSavedColumns` finds none (AppKit's `NSTableView …` defaults keys ending with the name). Tests: `ListNavigatorModelTests`; the look at 16 pt is `OutsideRowIconSnapshotTests`, written to `tmp/row-icons-snapshot.png`; `RowIconBadgeGlyphTests` checks that every disc badge, and scopekit's triangle badge (091434; the list no longer uses it, 101631), show their glyph, not a blank silhouette (023241, fixed in fx-scopekit 15.0.0).
+  - **The foot** (fl-macs-4) is AppKit: `ListFootView` (`Views/ListFootView.swift`) under the outline.
+    - **One build:** the list's `refresh` makes one `SidebarBuild` and one set of rows for the list (`listItems(build:)`) and the path bar (`listPath(build:items:)`).
+    - **The path's rows:** the selected row and the rows it is under (`ancestry(of:in:)`, by depth), after the names above the list's rows.
+    - **Each name's look** is its row's (`ListRowLook`), and its icon is `ListNameCell.icon`, the list's own, so the two never differ.
+    - **The path bar** (`ListPathBar`) is a row of borderless buttons in an `NSStackView`. Each button (and its badge) has a `PartMenu`, which the controller fills as it opens (`fillMenu`, `fillPathMenu`), with the tree's own `fillRowMenu`. It measures each of `shrinkSteps` when the names change, and shows the first that fits. Past the narrowest step, the names give way (`squeezable`, below the fitting size's priority), the last first, truncated in the middle. A click goes to `choosePathPart`.
+    - **The strip** (`StatusStripView`) tracks `statusStrip(now:)` itself. A timer at each minute's start redraws its reset times. It keeps every window's bars twice, with their labels and without (`StatusStrip.bars(narrow:)`), and shows one set by the width.
+    - **A bar's key** is its window's own name (`StatusStrip.Bar.window`), not its label.
+  - `ListFilterControl` makes the toolbar's filter; `ViewMenuOwner.goMenu` (`App/AppViewMenu.swift`) is the Go menu, which holds Back and Forward but no places (since 30 Nov); column 0's places are `AppModel.GoPlace` (`App/AppModel+Go.swift`).
+  - `SidebarWidthKeeper` keeps the list's width (the column before the detail), and Favourites' width and hiding (macs-7).
+    - It records a width only once the split has settled: `MainSplitViewController.favouritesAnimating` (and `navigationAnimating`, for the list) is set while the View menu's item slides the column, and `favouritesSettled` records it at the end.
+    - Since macs-21 the window's own `MacroWindow.favouritesHidden` comes first; the macrospace's saved choice is for a window with none yet.
+    - `MacroSpaceSettings`: `favouritesWidth(for:)`, `favouritesHidden(for:)`, and `inside(of:)` (an `InsideState`, under `microspaces.collapsed.` and `microspaces.expanded.` plus the microspace's path).
+    - `AppModel.saveSidebarState` splits each key under a microspace off to that microspace (`splitInsideState`, the deepest microspace above it); `applyInsideState(of:)` puts them back, as relative keys under the window's own root, for each microspace new to the window, and for all of them when a macrospace opens.
+    - `Selection.place` holds a window place (`AppModel.selectionToSave`); `restoreSelection` shows it, or holds it in the window's `pendingPlace` (`MacroWindow`, since macs-18) until it is offered.
+    - **A saved file waits for viewers** (item 133304, 7 Dec): a window restores before its harness's hello, when a viewer would be refused.
+      - `restoreSelection` holds the file in `pendingPlace` while `offersViewers` is false; the detail column shows its name and "Opening…", not "No Agent Selected".
+      - `settlePendingFiles` (from `harnessRegistryChanged`, after the columns' files) opens it once viewers are offered, in each window still showing nothing.
+      - A hello without viewers (`WindowHarness.hasSaidHello`), a failed link, or a file deleted meanwhile shows the microspace's row instead.
+      - Any row clicked (`selectSidebarRow`), or any place shown, drops it: a harness that neither says hello nor fails leaves "Opening…" until then, as does a run with no harness (a dev build outside the app bundle).
+      - A saved multi-selection (`restoreSelectedRows`) isn't restored for such a window: it has no row selected to add to.
+      - `selectionToSave` keeps the waiting file, so a record saved before the hello loses nothing.
+      - Tests: `AppModelPlacesTests` (by hand, and over a fake harness: the hello with viewers, without, and the harness ending first).
+    - Tests: `SavedLayoutSettingsTests`, `FavouritesKeeperTests`, `SidebarInsideStateTests`, `AppModelPlacesTests`.
+  - **The old SwiftUI sidebar view is gone** (macs-17, 002333): `NavbarView` is now an enum of the titles, notes and metrics it defined, which the list, the menus and the menu bar use; its rows (`SessionRow`, `ViewerRow`) and footer (`NavbarFooter`) moved to files of their own, for the list and column 0. `sidebarItems` stays, for the model.
+  - Tests: `ListNavigatorModelTests`, `MainWindowSizeTests`, `MainWindowToolbarTests`, `SidebarTreeTests` (the View menu), `AppFileMenuTests` (the menu bar).
+
+- **A link's menu** (macs-12; `FileOpenChoices` is gone): `App/AppModel+LinkMenu.swift`.
+  - `linkMenuPlan(to:line:copyText:)` is the link's row's plan, then the Link group; `viewerLinkMenuPlan` is the Markdown viewer's ([viewers and editors](viewers-and-editors.md)).
+  - The transcript and the viewer draw it with `RowMenuBuilder.fillLinkMenu`; the path bar's names with the tree's `fillRowMenu` (`fillPathMenu`).
+  - Tests: `LinkMenuPlanTests`, `RightClickMenuBarGuardTests` (the titles, macs-17), `OutsideStaticTranscriptClicksTests`.
+- **The harness's tree** (3 Dec, macs-10 of fx-agents-arch's `docs/2026-12-03-maha-builds-the-tree-design.md`; fx-scopekit 20.2.0): `App/AppModel+NavTree.swift`.
+  - **Always:** the list is drawn from the tree alone, under every filter (`currentNavTree`).
+  - **No tree** (no `nav-tree` offer, or no rows yet): the list holds no microspaces (macs-12 dropped the app's own builders: `MacroSpaceTree.nodes`, `AnonymousMacroSpace.nodes`, `sidebarSkeleton`, `rowPlace`).
+  - **Where it comes from:** `WindowHarness` hands `nav-root` and `nav-microspace` lines to `onNavTree`; `navTreeChanged` copies the client's store into `AppModel.navTree`.
+  - **What it draws:** under Active and All Agents, `sidebarChildren` returns `navChildren(of:nav:build:)`, maha's rows in maha's order, listed by scopekit's `listedKeys` with the app's facts (`NavFacts`).
+    - **Hidden directories are dimmed:** a dot-folder by its name (`navIsHidden`); maha marks the rest (`NavNode.hidden`), a git-ignored one included.
+    - **Each selected row comes from the disk** when the tree doesn't list it (`navSelectedOnDisk`): the folders on the way to it, then it, so a new item shows while it is named.
+    - **A selected row is listed under every tab,** hidden or not (scki's `listsFile`); a hidden one is drawn dimmed.
+    - **A file the tree lists is not read again:** its node's key is maha's (`file:…`), and its row's tree key counts as taken too.
+    - Tests: `SidebarFilesTests`, `SidebarFileOpsTests.aNewItemShowsUnderActiveWithNoSwitch`.
+  - **Keys are the microspace's own** (item 131631): maha 1.188.0 scopes each agent, shell and reminder key by its microspace (`agent:<ms>|<id>`), and the app takes the keys as sent (macs-13 dropped its own prefixing).
+    - A package's id is its path from its microspace's root, so same-named agents of two microspaces once shared a key.
+    - Both rows then took one session: a click selected both, and Move Agents to Bin… binned the other microspace's agent.
+    - **Backstop:** `listItems` lists each row id once (`uniqueRows`), so a selection, and an action on it, is exactly the rows clicked; each repeat dropped is logged (category `navigation`).
+    - Tests: `NavTreeSelectionTests`.
+  - **Matching:** an agent node is matched to a session by its conversation; a node with no session is left out.
+    - Nodes claim rows in the tree's order, so a running agent shows once, where maha puts it.
+    - When several rows hold one conversation, a live row wins over an ended one.
+  - **The offer goes, the tree goes:** when the harness exits or the registry changes, `navTreeChanged` runs again, and with no `nav-tree` offer `AppModel.navTree` is nil.
+  - **The app's own rows:** a session no node claims (a new conversation) stays, under its directory or microspace.
+    - **The frame** (`sidebarTree`): the tree's folders, microspaces and directories (`navFrame`), with the directories only the app knows added (`withOwnDirectories`): an open viewer's folder.
+    - **An agent's place** (`sidebarPlace`, `navAgentPlace`): the directory or file's folder its node sits under; the microspace's row when no node names it.
+    - **Order** (macs-11, items 133156 and 131403): maha's rows keep maha's order (Finder's order by label); the own rows are sorted in among them by title and key (`navMerged`, `NavOrder.compare`).
+      - Starred agents come first, as maha sends its own (item 230656): an unstarred own row never goes ahead of a starred agent.
+  - **Terminal nodes** (fx-scopekit 22.0.0's `NavKind.terminal`, keyed `terminal:<session>`): no row claims one since the old terminal renderer went (163131), so none is listed.
+  - **An agent's shells and reminders** (macs-11): in the order of its node's children, together by label (`inNodeOrder`); any the node doesn't name follow, as before.
+  - **The Services groups** (item 230657, 5 Dec): each lists last among the rows beside it, after starred-first and the name sort (`servicesLast`). It keys on the group's kind, not its name.
+    - **Until 230657** (macs-11, item 131403) they sorted in among those rows by name.
+    - **The services in a group** are sorted by name (`serviceItems`).
+  - Tests: `NavTreeNodeOrderTests`.
+  - **Containers start open** (`navContainerKeys`).
+  - **All Files from levels** (macs-12, fx-agents-arch's `docs/2026-12-04-tree-on-expand-design.md`): when the harness offers levels (`NavLevelChannel.offersNavLevels`), All Files draws maha's levels through `navChildren`, with no disk listing (`App/AppModel+NavLevels.swift`).
+    - **What opens:** the root, each row shown open (the window's own expanded and collapsed sets), and the saved open rows below them (`wantedNavLevels`); the union over every window goes to maha as `openLevels` and `closeLevels` (`syncNavLevels`).
+    - **When it syncs:** on every saved sidebar change, a window added or removed, a macrospace opened, and a tree change.
+    - **Open by default** comes from the outline alone (`navOutline`), so a level's rows start closed.
+    - **A deep list root:** the levels on the path above it stay open, so it stays in the tree.
+    - **A root no agent is in** (a plain folder, missing from the outline): its parent's level stays open too, since only that level holds it (184425; before, the parent's level closed and the root dropped out, endlessly).
+    - **Hidden files:** Show Hidden Files sends maha `showHidden`; hidden rows come dimmed (`NavNode.hidden`).
+    - **Refused:** a level's `denied` reason is the folder's note.
+    - **The "and N more" row:** past maha's 100 rows a level counts the rest; a quiet, unselectable row comes last (`SidebarChild.more`, `MoreRowID`).
+    - **A file above the microspaces** (key `file:<path>`) is listed under the macrospace root (`SidebarNav.fileAbove`).
+    - Tests: `NavLevelsTests`.
+  - **No disk listing** (macs-13): the app no longer lists folders, reads git or watches the disk for the list.
+    - With no levels (an older maha), All Files draws the outline alone.
+    - Its rows follow scki's listing, so a folder that holds nothing is left out.
+    - Selected reads the disk only for the rows on the way to the selected ones (`navSelectedOnDisk`).
+    - A file node marked `gone` adds no row (its conversation is an orphan row).
+  - Tests: `NavTreeSidebarTests`, `NavTreeFilesTabTests`; every other sidebar test is fed a tree built from its store (`FakeNavTree`, installed by `openTestMacrospace` as `AppModel.navTreeSource`), and a test of the files' rows opens levels read from its scratch disk (`useDiskLevels`, `DiskNavLevels`).
+- **Starred agents** (26 Nov, fx-scopekit 7.2.0, backlog `20261124063355`): a star is MICA's, set in the harness; MACS only shows it, with no menu item. An inactive row reads `meta.json`'s `"starred": true` (`Conversation.isStarred(of:)`, carried by `ConversationIndex.list` and set by `MicroSpaceStore.reconcile` on inactive rows); a live row takes its summary's `isStarred` (`HarnessMicaChannel` delivers `.starred(Bool)` on a change, through `ProtocolPane` to `store.recordStarred`); a harness run's `HarnessRun.isStarred` stands in when set (`Session.showsStar`). The harness's tree orders the agents, stars included (macs-12); `sidebarViewers` puts starred files first: those whose live attached agent shows a star (`Session.showsStar`; since 103935, the view's summary before it). FXMacroscope reads no agent's folder for it. In the navigation list the star is `ListNameMarks.starred`, the first of the name's marks (`ListNameCell.starMark`, item 230508). `StarMark` (a small yellow `star.fill`, in `Views/ViewerRow.swift`) follows the title in the SwiftUI rows. Tests: `StarredTests`, `StarredRowsTests` (the channel), `SidebarTreeTests`, `EditorSessionTests.aStarredAgentsFileComesFirst`, `ListNavigatorModelTests.aStarredAgentsRowShowsTheStarAndItsFavouriteDoesNot`.
+- **Shell display names** (26 Nov, fx-scopekit 7.2.0, backlog `20261124123327`): `FolderShells.displayName(_:)` gives a shell's name from the harness, which the composer, the shell header, the panel tabs and the navigation column's shell rows show (`ShellLabelView.shown`, both through `HarnessShell.shownName`). Since the shell names design (1 Dec) it is the label, else the derived name: `sandboxed` for `1`, `sandboxed-N` from 2, and `unsandboxed` for `!` (the first of a kind plain since item 141117; `-1` before), whose navigation row has the yellow triangle after its name (101631; it was on the cog's corner while running, fx-scopekit 13.0.0); its tab, label, slot header and navbar item show the same triangle after the name, after a cog with its own colours and no badge (macs-16; each from `UnsandboxedMark`), always yellow (`StatusTone.caution`), and its name is not red or bold (macs-10 of fx-agents-arch's `docs/2026-12-01-unsandboxed-mark-design.md`; was the red shield); the agent's name is no longer carried (`shellAgentName` is gone). `labels` is the map the transcript's shell rows read, kept apart from `list` so a command's start and end don't rebuild rows. The transcript's rows take the label from the live shells (`ShellRun` has none in 7.2.0): after a restart, a reload or the shell closing, older rows show the number, and a number reused with a new label relabels older rows; the backlog item ending `215721` drops the shell from the transcript lines anyway. Tests: `SlotModelTests`, `UnsandboxedMarkTests`, `ToolArgsFormatTests` (`StaticShellRowsTests` went with the static rows in macs-5).
+- **Times on a reloaded transcript** (26 Nov, backlog `20261125131707`): `StaticRowInfo` gives a row's time (`MicaTranscript.Entry.at`, live and replayed alike) and its turn's usage as greyed lines at the top of its menu (`StaticTranscriptController.menu(at:)`), so a transcript loaded from disk shows times as a live one does. Tests: `StaticRowInfoTests`, `OutsideStaticTranscriptMovesTests`.
+- **Columns and navigation** (macs-4 part 2, v1.199.0; fx-agents-arch's design 5, D1, D3, D4 and D6):
+  - **Column headers:** `Views/ColumnHeader.swift`: `ColumnHeader` (an optional close at the left that shows on hover, as a tab's (044633), an optional tinted symbol, a title, trailing actions; `ColumnHeaderLook.height` 28) draws every column's header: the conversation's (`ConversationColumnHeader`, with the progress, for a folder agent's pane through `ProtocolPane.panelSymbol`/`panelTitle`/`panelProgress` and for a file agent's), a viewer's, an editor's and a shell's. `PanelTitleBar` and the subtitle are gone; `AppModel.windowSubtitle` stays for the tests.
+    - **The progress is centred (064013):** `ColumnHeaderSlots`, a `Layout` of three slots, puts the icon and name at the left, an agent's progress in the middle and the actions at the right.
+    - **The middle keeps 8 pt clear:** of the name's least width and of the right; it is centred on the header when it fits, else shifted.
+    - **The name gives way first:** cut short in its middle, to the room the progress leaves it, but never below 24 pt (`ColumnHeaderLook.titleLeast`), in both headers.
+    - **No room for the bar:** the progress is hidden.
+    - **Below 360 pt** (`ColumnHeaderLook.progressWordsMinimum`) the progress shows its bar alone; its tooltip keeps the count and label.
+    - **A folder agent's header** (`PaneHeaderView`, AppKit) does the same with constraints: the bar and words in a group centred below required, kept 8 pt from the name and the pop-out's slot, the words hidden in `layout()` when the width crosses 360 pt.
+    - **The tab's bar is unchanged** (`PanelTabStrip`).
+  - **The switch:** `PanelArrangementButton(panels:)` in `WindowRoot`'s toolbar (`.primaryAction`), disabled unless `enabled(_:)` (the selected item has a conversation to arrange). The arrangement is the item's layout's (`AgentPanels.book`: the pane's `PanelFront.layouts` before the window's).
+  - **No sections** (bug 032702, 4 Dec): the old sidebar's sections and their headers are gone.
+    - **A top-level folder** is a row like any other: a click or a reveal selects it, and ← reaches it.
+    - **An unlisted top folder** (one the filter hides) still reveals its first microspace, or opens when it holds none (043404).
+  - **Widths:** each column's width is the item's row's, set by a drag of its divider (`setRowColumnWidth`; [agent panels](agent-panels.md), the item's row).
+    - `AppModel.slotWidth(_:)` and `setSlotWidth(_:_:)` read and write a slot's `LayoutColumn.width` (matched by content), for the content panel's share.
+    - The old `sideColumn.width` defaults are read only, as the width of a slot with none yet.
+  - **Tests:** `AgentPanelsTests` (the switch), `OutsideArrangementButtonTests` (outside: a real click on the title-bar button, alone and with an SVG open), `AppModelSideViewerTests.eachColumnsWidthIsItsItemsOwn`, `SidebarTreeTests` (the arrows at a top folder).
+- **The navigation column's sizes** (macs-12, 27 Nov, macs/designer-2's spec for item `20261127044935`): no `sidebarRowSize` override, so the `.sidebar` list follows System Settings › Appearance › Sidebar icon size; the old sidebar view (gone in macs-17) drew each row's icon and content as a `Label`, which sizes the icon, its column, the gap and the font; its metrics in `NavbarView` went with it (the list indents with `ListOutlineView.indent`, tested in `ListNavigatorModelTests`); `RowSlot.stateFrame` (16 / 18 / 20, keyed on `@Environment(\.sidebarRowSize)`) and `RowSlot.cog` (14 / 16 / 18) stay: the state slot's width and the working cog follow them. Tests: `RowSlotTests`.
+- **The navigation column's arrow keys** (v1.30.25, backlog `20261106121122-macs-arrow-expand-collapse`): the list hands ←/→ to `AppModel.sidebarArrow(_:deep:in:)` (⌥ is `deep`): it finds `sidebarSelection` in `sidebarItems`; → expands the row's `disclosureKey` (⌥: `subtreeKeys`, the row and every folder and microspace below it); ← collapses an expanded one, else selects the nearest row above at a lesser depth (its parent) with `selectTreeRow`. `setExpanded(_:_:)` on a set of keys saves once. Folder, microspace and root rows are tagged with their key, so the list's selection is an `AnyHashable` (a session id, Macromail's id or a tree key); `MacroWindow.selectedTreeKey` (the window's, since macs-18) holds a selected tree row, leaving `store.selectedSessionID` (the right pane) as it was, and `select`, `selectMacromail` and `reveal` clear it. A click on a microspace header still selects its last session (`selectMicroSpace`). Tests: `SidebarModelTests` (the rules); `OutsideSidebarArrowTests`, which sent the keys to the old sidebar view, went with it in macs-17.
+- **Several rows selected** (fx-agents-arch backlog `20261116051946`; `App/AppModel+MultiSelect.swift`): the list's selection is a `Set<AnyHashable>` binding (`selectedRowIDs`, set by `setSidebarSelection`). `sidebarSelection` stays the **primary** row, the one the right pane shows; `MultiSelection{ids, primary}` (`MacroWindow.multiSelection`, the window's part since macs-17) holds the rest and is valid only while `primary == sidebarSelection`. When the primary leaves the set, the first remaining row in `sidebarItems` order takes over; a plain click or any selecting action ends it. A ⌘- or ⇧-click only selects (no file or viewer opens).
+- **Only a click selects a row** (26 Nov, item `20261125012942`, as in Finder; `Views/SidebarClickFocus.swift`): **a right-click** selects nothing; the List rings the clicked row, and every row menu acts on its own row's id (on a row in a multi-selection, the selection's, as before). **The triangle** carries an AppKit `SidebarChevronHitView` over its SwiftUI button (kept for VoiceOver); the click monitor finds it under a left click, toggles it and swallows the event, so the table never selects. **A drag:** the list's selection binding goes through `SidebarClickGate.offer`; a plain left click on a row calls `press` (with a closure that puts the table's selection back), its selection is held until the mouse comes up (`release`, applied once), and a drag past `SidebarClickFocus.dragDistance` or a key drops it (`drag`). The release and the drag are found by polling (a 60 Hz `Timer` in the common modes, `SidebarClickFocus.pressState` on the press point, the pointer and the button), not by event monitors: the table's own tracking loop eats the mouse-up and drag events a local monitor would see. A press still held at the next mouse-down is settled there; ⌘, ⇧ and ⌥ clicks, keys and the model's own selecting pass straight through. The keyboard's →/← and ⌘→/⌘← only ever opened or closed the selected row. Tests: `SidebarClickGateTests`.
+  - **Unused since macs-17:** the gate's hookup (the `SidebarClickFocus` representable) and the triangle's hit area were the old sidebar view's; `SidebarClickFocus`'s static checks stay, for columns 0 and 1.
+- **A click on another agent keeps its sparkle's colour** (30 Nov, item 20261130022949; `ListClickFocus` in `Views/ListNavigatorController.swift`):
+  - **The fault:** a click on another row in column 1 gave the list the keyboard, so AppKit drew the rows emphasised and their sparkles white; the shown agent's composer then took the keyboard back, and the sparkles went blue again.
+  - **Why:** `SidebarClickFocus` only acts on a source-list table, and column 1's list is plain; its monitor was the old sidebar's.
+  - **Now:** a local mouse-down monitor sets the outline's `refusesFirstResponder` for a click on a row that isn't selected (`SidebarClickFocus.shouldRefuseFocus`); the outline clears it when its own `mouseDown` returns.
+  - **Unchanged:** a click on the row already selected gives the list the keyboard; a list that has it keeps it.
+  - **Tests:** `OutsideListClickFocusTests` (real clicks, the icons sampled every 5 ms through the press, in a `KeyQuietWindow` (a `QuietWindow` that can read as key) with `actsAsKey`, since AppKit emphasises a selection only in a key window; why it never lets the run loop turn is in `docs/hard-won-knowledge.md`, "Real mouse events in a Swift Testing test").
+- **Column 1's list keeps the keyboard while the explorer is active** (30 Nov, item 20261130033805; `SidebarClickFocus.listHasFocus`):
+  - **The fault:** with the list holding the keyboard, an arrow key or a click moved the selection, and the newly shown pane took the keyboard.
+  - **Why:** `PaneDeck.didShow` leaves the keyboard alone only while `listHasFocus` is true, and that only recognised the old sidebar's source list.
+  - **Now:** `listHasFocus` is also true when the first responder is in a `ListOutlineView` (`listOutline(containing:)`); only `PaneDeck` asks it.
+  - **Between the columns, the keyboard doesn't follow a click** (arch, 30 Nov): a click in column 0 or column 1 asks whether its own list holds the keyboard (`SidebarClickFocus.hasFocus`), so a click on an unselected row in the other column selects it and leaves the keyboard where it was.
+  - **Tests:** `OutsideListClickFocusTests`, the explorer-active cases (a real `PaneDeck` whose stand-in panes take the keyboard when shown) and `columnZerosClickAsksAboutItsOwnTable`.
+- **The scratch rows' titles** (26 Nov, item `20261124120317`): a scratch microspace's row is titled by its folder name (`2026-11-14-scratch-060509`), as any microspace's, not by its agent's short id, with its agent on a row of its own, so the scratch tree reads like every other. Tests: `ScratchTests`.
+- **The selection comes back at launch** (26 Nov, item `20261124230219`): it always was saved (`WindowManager.recordSelection`) and restored (`restoreSelection`); the fault was afterwards. A harness agent resumed in the restored row first gets a fresh row, and when the harness names it `MicroSpaceStore.reconcile` merged the selected inactive row away and selected the microspace's first row, which was then saved. Now a selected row merged into a live one hands that row the selection (`Conversation.same`), and a window's `onSelectionChanged` records nothing once the window has unregistered or the app is terminating. Tests: `ConversationRowTests`, `WindowManagerTests`.
+  - **Targets:** `selectedTargets` maps each id to a `SidebarTarget` (`microspace`, `folder`, `file`, `session`, `viewer`, `other`), in navigation column order whatever the set's order (`target(of:)`).
+  - **Actions:** `SelectionAction` (`newSession`, `start`, `restart`, `pause`, `openInNewWindow`; `open`, `openInDefaultApp`, `openInFinder`, `closeViewer`; `stop`, `removeFromWindow`; `moveToBin`, `delete`). `applies(_:to:)` says which kinds take which; `commonActions` is what every selected row offers (the intersection, in that order; empty when any row is `other`); `canPerform` and `isSelectionActionEnabled` grey one out when no row can take it. A right-click's menu is `rowMenuPlan`'s: each action's `RowCommand` (`command(for:)`) gives its group and place (`AppModel+RowMenuPlan.swift`; tests `RowMenuPlanTests`).
+  - **Running:** `performSelection(_:on:confirm:)` loops the existing single-row calls in navigation column order, each acting where a single one would; failures are collected as `SelectionFailure`s and shown together by `reportFailures` ("Couldn’t start n of m", one "name: reason" line each; a single one names the row). A stop, restart or remove asks once through `SelectionQuestion` (how many, and up to `listed` names with the rest counted); a delete goes through `askDeleteConversations` (`DeleteConversationQuestion` with `items`, one alert). No hub call is added.
+  - **Tests:** `MultiSelectTests` (the set, the targets, the menu's contents by kind, many-session start with a failure, the questions). `OutsideMultiSelectTests` drove the old sidebar view's table, and went with it in macs-17.
+- **Every item has its own row** (30 Nov, item 233029): `sidebarItems`'s `add` gives every folder, microspace, directory, session and viewer a `SidebarItem` of its own; the compact rows (v1.47.0 to 30 Nov: `sidebarChain`, `joined`, `joinedPrefix`, `keys`, `joinedMicroSpaceID` and `sidebarRowID(for:)`) are gone. A tree row's id is its key, so `selectTreeRow` sets `selectedTreeKey` to it. fx-scopekit's `CompactRows` stays, unused here. Tests: `SidebarTreeTests` (`eachFolderMicrospaceAndAgentHasItsOwnRow`, `aMicrospaceOfOneAgentKeepsItsOwnRow`, `columnOneGivesEachItemItsOwnRowToo`).
+- **The macrospace's row in column 1** (30 Nov, items 233505 and 124538; `App/AppModel+ListRoot.swift`):
+  - **At every root** (item 125622), `listItems(build:)` gives `sharedRows(depth: 0)` (the Pacer, the Auditor, Providers, MCP, the Locator) first, then the root's own row at depth 0: at the macrospace a `.root` row (`MacroSpaceTree.rootKey`).
+  - **`serviceScopes`** (`AppModel+ListFoot.swift`) maps each service's id, the mail-not-moved row's too, to its kind and group: the one map.
+    - **`listPath`** builds a selected service's or group's path from it (`servicePath`).
+    - **`servicesScope(of:)`** reads it for the stand-ins.
+  - **While the root is expanded,** `macrospaceRows(depth: 1)` (the Mailer, else the mail-not-moved row, on `canGo(.macromail)`; then the Resumer), the tree at depth 1 and the notes follow.
+  - **`ListNode.tree`** nests them: the shared rows and the root are the outline's top-level items.
+  - **`listRowLook`** draws them as column 0 does, and `setSidebarSelection` sends each to its place.
+  - **Selecting** the Resumer or the Mailer opens a collapsed root; the shared rows leave it as it is.
+  - **Tests:** `ListNavigatorModelTests` (`theSharedRowsAreTheRootsPeersAndItsOwnItsChildren`, `aCollapsedRootKeepsTheSharedRows`, `onlyTheRootsOwnRowsOpenIt`, `everyFavouriteHasItsRowInColumnOne`), `ListRootTests`, `SharedRowsAtEveryRootTests`, `ListFootTests`.
+- **The Services groups** (1 Dec, fx-agents-arch's `docs/2026-12-01-services-groups-design.md`; `App/AppModel+ServicesGroups.swift`):
+  - **Two folders of service rows:** the top one, Omniservices, follows the root's row at every root (`sharedRows`); the macrospace's, Macroservices, is the root's last child, after its folders and the scratch window's Notes (`macrospaceRows`). Each lists `serviceItems(scope, depth:)`.
+  - **The names** (item 230658, 5 Dec): `ServicesGroupID.title(_:)`. Omniservices is the same in every window; Macroservices is the macrospace's own. The View menu keeps Show or Hide Services for the two, and the `showsServices` layout key stays.
+  - **The row id** is a typed `ServicesGroupID`; the disclosure keys are `"services:top"` and `"services:macrospace"`, both open by default.
+  - **Its look:** its name, `square.stack.3d.up` (`.fill` when its state's look is filled), in its state's colour; no badge, never faded.
+  - **Its state** is the highest of its services' (`servicesNavState`, `NavRollUp.highest`); the State column shows its words. Neither group counts in the macrospace's roll-up.
+  - **Selected,** it has its own flag (`selectedServicesGroup`), not `selectedTreeKey`; the content area shows its stack, its name and its services' names (`servicesLine`).
+  - **← and →** move over column 1's own rows (`sidebarArrow(_:deep:in:)`): ← on a service selects its group, ← on an open group closes it, ← on the closed macrospace group selects the macrospace row; ← on the closed top group and → on a service do nothing.
+  - **Standing in:** `standInKeys(for:)` gives row ids. A hidden service's closed group stands in for it, then the macrospace row (in the old sidebar, which lists no top group, the root stands in for a top service); a selected macrospace group under a closed root stands in as the root. Column 1 outlines the stand-in's row (`ListRowView`: 2 points of accent, corner radius 6, as the old sidebar drew it).
+  - **Reached from outside the list:** a service selected by a favourite, Go, back or forward, or the launch selection opens the rows above it (`revealServiceRow(_:)`, called from each `select*`). A top service opens the top group. A macrospace service opens its group and the macrospace row while the list root is the macrospace; under a folder root nothing opens, and its pane still shows.
+  - **Show Services** (3 Dec, item 133730; fx-agents-arch's `docs/2026-12-03-sidebar-rows-and-names-design.md`): Hide Services / Show Services in the View menu, before Visible Items, and in the title bar's Visible Items menu after Show Hidden Files (a checkmark item until item 140632).
+    - **Kept per window** beside Show Hidden Files (`MacroWindow.showsServices`, `SidebarState`, `WindowRecord`, the settings' `macrospaces.services.` keys); on by default, and a state saved before it reads as on.
+    - **Off:** `sharedRows` and `macrospaceRows` list nothing; every other row stays.
+    - **A hidden selection:** turning it off while a group or a service is selected selects the list's root row (`setShowsServices`, `selectListRootRow`); so does a restored selection of a service (`restoreSelection`).
+    - **Going to a service another way** (Go, a favourite, back or forward) turns it back on (`revealServiceRow`).
+  - **Declared processes** (item 074504, fx-agents-arch's `docs/2026-12-02-app-owned-processes-design.md`; `App/AppModel+DeclaredProcesses.swift`):
+    - **What they are:** the long-running scripts a microspace declares in `.microspace/services.toml` (`processes.toml` before item 231716); the harness runs them as its children.
+    - **The list:** the harness sends every one, whole, on each change (`processes`, once `hello` names the feature); `declaredProcesses` keeps the last list, emptied when the harness goes.
+    - **A row per process** ends the macrospace's group, after the Resumer, in the harness's order: `.process(ProcessPlace)`, its id the microspace's location and the name.
+    - **Its name:** the declaration's `title` (`FXIsoscope install page`, item 231716; `processLabel`), sorted among the group's services by it.
+      - **Without one** (or a blank one): the microspace's folder name, then the process's (`isos install-page`).
+    - **Its icon:** `gearshape.2` (`.fill` when filled), in its state's colour: Running green, Restarting blue and pulsing, Failed dark red, Elsewhere (another harness runs it) a grey outline; a word this build doesn't know reads Unknown.
+    - **Its State column** shows the state; the group's roll-up counts it, the macrospace's doesn't.
+    - **Its tooltip:** the log's path, then the pid while this harness runs it.
+    - **A click, or a double-click:** opens the log in a viewer when it lies in one of the window's microspaces; otherwise in the Mac's app for it. maha writes the logs under `~/.local/state`, so that is the usual case. A double-click opens nothing while the process has no log yet; File › Open in Navigation Panel is for folders and microspaces only (macs-4).
+    - **Stop or Start** (081634): the row's menu shows Stop on a running, restarting or failed process and Start on a stopped one, only while the harness's hello names `process-control`; elsewhere and unknown rows show neither.
+    - **Never selected:** it has no pane (the harness retries a failed process itself), so the selection stays where it was; a selection by the keys opens nothing outside the app.
+    - **Tests:** `DeclaredProcessesTests` (maha's example line, a title as the label, each state's colour and look, a click and a double-click, a gone log or process, Stop or Start by state and by the hello's feature, the requests sent).
+  - **Tests:** `SharedRowsAtEveryRootTests` (the rows, open and closed, the keys, selecting), `ServicesGroupRowTests` (the look and state, the arrows, standing in, the content area's line), `ServiceRowRevealTests` (opening the group from Go, a favourite, back and forward, the launch selection, a folder root), `ShowServicesTests` (off and on, the selection, turning back on), `FilterMenuTests` (the menu items), `LayoutFileTests` and `LegacyWindowTests` (an old state reads as on).
+- **Snapshots:** `OutsideTranscriptSnapshotTests` (v1.47.0) draws transcripts for review (the old sidebar view's snapshots went with it in macs-17): it replays each fixture in `Tests/fx-macroscope-tests/Fixtures/transcripts/` (real stretches of a conversation record, as `history-begin`, `history` and `history-done` lines; the test target excludes the folder, read by path) into a real `ProtocolPane` and saves the live end and the top to `tmp/transcript-views/`; it also draws a `CompactionRowView` alone, collapsed and opened, checking that only a row with a summary opens (v1.90.0).
+- **The Last Active snapshot** (macs-24): `OutsideNavigationColumnsSnapshotTests` draws the list with Kind showing at three Last Active widths (full words, short, compact) to `docs/screenshots/navigation-columns/`.
+- Navigation column MICA state is process liveness (starting / running / exited with code), refined while running by the session's stated activity (`Session.statedActivity`, the `MicaActivity` its pane stated — a protocol pane decodes it off the wire, a terminal one from its title's leading icon, `TitleActivity`), plus a throttled last-output timestamp shown as an "active in the last 3 s" ring. A terminal session still needs MICA's title template starting with `{ACTIVITY}` (its default) to show more than Running.
+- **The pointing hand** (19 Nov, v1.139.0; `Views/LinkPointer.swift`): SwiftUI gives a `Text` link no pointer of its own. `LinkedText(segments:)` draws one joined `AttributedString` (so links, selection and clicks stay SwiftUI's) and, behind it, a measuring `Text` built from the same segments by interpolation, each link's piece tagged with the `ActiveLinkMark` `TextAttribute` and rendered by `LinkRecorder` (a `TextRenderer` that draws nothing and stores each marked run's `typographicBounds.rect` in a `LinkRects` reference object). `onContinuousHover` tests the pointer against those rects and drives `.pointerStyle(.link)`. A link whose URL fails `\.linkIsActive` (default: all active) is left unmarked; the markdown viewer's predicate (`LinkActivity.isActive`) fails an `#anchor` that has no heading (percent-decoded). Buttons and rows use `.pointerStyle(.link)` directly. **Only a block with an active link carries any of this** (round 4 of the CPU item, 21 Nov): `LinkedText` is the bare `Text` unless `LinkedText.hasActiveLink` (any segment whose URL passes `\.linkIsActive`), and only then the private `LinkedTextWithHand` adds the second layout, the hover, the pointer style and their `@State`; a dead `#anchor` link gets the bare `Text` too. **Rows stopped taking the pointer while the human scrolled** (round 4; history: gone with the SwiftUI transcript in macs-5): `TranscriptView` set `isScrolling` from `onScrollPhaseChange` (`TranscriptFollow.pausesHitTesting(in:)`: `.interacting` and `.decelerating` only, never `.animating`, which is what `StreamFollow`'s and `ScrollHops`'s `scrollTo` report) and puts `.allowsHitTesting(!isScrolling)` on the row stack, not the `ScrollView`; it is reset when the pane is hidden or shown again (`paneShown`) and when the view disappears.

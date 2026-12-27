@@ -1,0 +1,100 @@
+#!/bin/zsh
+# Build fx-macroscope and wrap it in an app bundle in tmp/ (signed by scripts/sign-app).
+# Usage: scripts/make-app [debug|release]   (default: debug)
+#
+# release: tmp/FXMacroscope.app, the app as released.
+# debug:   tmp/FXMacroscope-dev.app, a bundle of its own name and identifier
+#          (au.fjcp.fx-macroscope.dev), registered for nothing (no URL scheme, no document
+#          types, no Service). It runs only as the sampling fixture (scripts/cpu-variants);
+#          the binary refuses to start as the app. Never a debug bundle under the installed
+#          app's identifier: Launch Services then knows two apps by it, and a notification
+#          click relaunched the copy beside the real app (21 Nov).
+set -euo pipefail
+
+cd "${0:A:h}/.."
+config="${1:-debug}"
+case "$config" in debug|release) ;; *) echo "usage: $0 [debug|release]" >&2; exit 2 ;; esac
+
+name="FXMacroscope"
+[[ "$config" == debug ]] && name="FXMacroscope-dev"
+app="tmp/$name.app"
+stage="tmp/$name.app.staging"
+
+# Never clobber a RUNNING bundle: the process survives the unlink but crashes
+# lazily (next page-in faults on missing resources), which has twice taken down
+# the MICA session living inside it. The [e] character class stops this script's
+# own command line (which contains the pattern as text) from self-matching.
+# pgrep exit 1 = "checked, nothing matches" (safe to build); anything else —
+# including the sandbox's blanket "Cannot get process list" — means we could
+# NOT verify, so refuse: fail closed.
+# (The `&& rc=0 || rc=$?` shape keeps pgrep's own rc=1 from tripping set -e.)
+pgrep -f "tmp/FXMacroscop[e]${name#FXMacroscope}.app/Contents/MacOS/fx-macroscope" >/dev/null 2>&1 && rc=0 || rc=$?
+if [[ $rc -eq 0 ]]; then
+  echo "refusing to build: $app is running — quit it first" >&2
+  exit 1
+elif [[ $rc -ne 1 ]]; then
+  echo "refusing to build: cannot check whether $app is running (pgrep rc=$rc; run unsandboxed, e.g. as a safe script)" >&2
+  exit 1
+fi
+
+swift build -c "$config" --disable-sandbox \
+  --scratch-path tmp/swift-build --cache-path tmp/swift-cache --manifest-cache local
+
+bin_dir="$(swift build -c "$config" --disable-sandbox \
+  --scratch-path tmp/swift-build --cache-path tmp/swift-cache --manifest-cache local --show-bin-path)"
+
+rm -rf "$stage"
+mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
+cp Support/Info.plist "$stage/Contents/Info.plist"
+# The version and build number come from scripts/app-version and git, never
+# from the repo's plist (whose own values are ignored).
+scripts/stamp-version "$stage/Contents/Info.plist"
+if [[ "$config" == debug ]]; then
+  # Its own identity, and nothing Launch Services could start it for.
+  plutil -replace CFBundleIdentifier -string au.fjcp.fx-macroscope.dev "$stage/Contents/Info.plist"
+  plutil -replace CFBundleName -string "$name" "$stage/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string "$name" "$stage/Contents/Info.plist"
+  plutil -remove CFBundleURLTypes "$stage/Contents/Info.plist"
+  plutil -remove CFBundleDocumentTypes "$stage/Contents/Info.plist"
+else
+  # Finder's right-click "Open in FXMacroscope" (a Service; scripts/info-services.plist).
+  scripts/merge-services "$stage/Contents/Info.plist"
+  # An agent's package (`.agent`) is a document FXMacroscope owns (scripts/agent-package/).
+  scripts/merge-agent-package "$stage"
+  # Fails the build if the type, its document claim or its Finder icon didn't land (141431).
+  scripts/check-agent-package "$stage"
+fi
+cp "$bin_dir/fx-macroscope" "$stage/Contents/MacOS/fx-macroscope"
+# App icon: Support/icon/AppIcon.icon is an Icon Composer package, which only
+# Xcode's actool can compile (the Command Line Tools alone don't ship it). It
+# produces Assets.car, found via CFBundleIconName, which carries the Liquid Glass
+# appearances (default, dark, clear, tinted) and actool's own bitmap renderings
+# for older macOS. Some Xcode 26 releases also write an AppIcon.icns fallback
+# (for CFBundleIconFile) and some don't, so copy it only when it appears.
+# Absolute paths: actool hands the work to a shared ibtoold daemon, which resolves
+# relative ones against the directory of whichever client started it (11 Nov: another
+# repo's build, so this one's icon was looked for there).
+icon_build="$PWD/tmp/icon-build"
+rm -rf "$icon_build"
+mkdir -p "$icon_build"
+xcrun actool "$PWD/Support/icon/AppIcon.icon" \
+  --compile "$icon_build" \
+  --output-format human-readable-text --notices --warnings --errors \
+  --platform macosx --target-device mac --minimum-deployment-target 27.0 \
+  --app-icon AppIcon --include-all-app-icons \
+  --output-partial-info-plist "$icon_build/partial.plist"
+if [[ ! -f "$icon_build/Assets.car" ]]; then
+  echo "actool produced no Assets.car from Support/icon/AppIcon.icon (needs full Xcode 26+)" >&2
+  exit 1
+fi
+cp "$icon_build/Assets.car" "$stage/Contents/Resources/"
+[[ -f "$icon_build/AppIcon.icns" ]] && cp "$icon_build/AppIcon.icns" "$stage/Contents/Resources/"
+# SwiftPM resource bundles (e.g. from dependencies) sit next to the binary.
+for bundle in "$bin_dir"/*.bundle(N); do
+  cp -R "$bundle" "$stage/Contents/Resources/"
+done
+# Signing is scripts/sign-app's: the self-signed FXMacroscope identity, else ad hoc (094501).
+scripts/sign-app "$stage"
+rm -rf "$app"
+mv "$stage" "$app"
+echo "built $app ($config)"

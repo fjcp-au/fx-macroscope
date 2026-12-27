@@ -1,0 +1,34 @@
+#!/bin/zsh
+# The transcript's CPU yardstick, with nobody driving: for each case (a list, a transcript
+# size, a flag set), the sampling build (tmp/FXMacroscope-dev.app, from `scripts/make-app
+# debug`: its own bundle identifier, registered for nothing) is started as the fixture
+# (-CPUFixtureRows: one window, one made-up transcript, no harness, no macrospace, no state
+# of the app's), which moves the pointer, streams a reply and scrolls by itself; `sample`
+# records each phase; the process is ended by its pid. The table lands in
+# tmp/cpu-variants/table.md, each case's files under tmp/cpu-variants/results/.
+#
+#   scripts/cpu-variants                       the short sweep, at 50 and 300 rows
+#   scripts/cpu-variants control               the control alone: run it first, and read it
+#   scripts/cpu-variants all rows=300          every flag set, at one size
+#   scripts/cpu-variants control rows=1000     the static transcript at 1,000 rows (macs-5)
+#
+# Words: flag set names (`sweep`, `all`, or any of CPUFlagSet.all), rows=N[,N], list=static
+# (the default and, from macs-5, the only list a build draws; current, appkit, both = those
+# two, or all, only to measure an older build), app=PATH (another debug bundle; one under
+# the installed app's identifier is refused), events=app (cg). A later run keeps the
+# earlier runs' rows in the table.
+#
+# Run it outside the sandbox (the sandbox can neither start a windowed process nor run `sample`).
+# The runner is the outside test OutsideCPUVariantSamplingTests, which samples only when the
+# request file this writes is there and fresh; so `swift-test` with `unsandboxed: true` and that filter
+# does the same after `print control > tmp/cpu-variants/request`. The fixture's window takes
+# the front and the keyboard while each case runs, about a minute a case: leave the machine
+# alone for it. No case starts later than 13 minutes into a run; ask again for the rest.
+set -euo pipefail
+cd "${0:A:h}/.."
+
+mkdir -p tmp/cpu-variants
+print -r -- "$*" > tmp/cpu-variants/request
+FX_MACROSCOPE_OUTSIDE_TESTS=1 swift test --disable-sandbox --scratch-path tmp/swift-build \
+  --cache-path tmp/swift-cache --manifest-cache local --filter OutsideCPUVariantSamplingTests
+print "cpu-variants: table in tmp/cpu-variants/table.md"

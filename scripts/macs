@@ -1,0 +1,122 @@
+#!/bin/sh
+# The macs CLI: opens a path's macrospace in the fx-macroscope app, and there the
+# microspace holding the path.
+#
+#   macs [<path>][:conversation]
+#
+# <path> (default: the current directory) is a folder or a file inside a macrospace: a
+# folder at or above it holds .macrospace/. Its macrospace's window opens (or comes
+# forward) with every conversation listed. Outside every macrospace, a path inside a
+# microspace (a folder at or above it holds .microspace/) opens that microspace in the
+# "(no macrospace)" window instead, and any other folder opens there as a plain folder
+# (an anonymous microspace), unless it is the home folder or holds it. Then, in the
+# microspace holding <path>:
+#
+#   (nothing)      its work resumes as a bare `mica` would: its live session, else its
+#                  most recently active conversation, else a new one
+#   :conversation  that conversation starts (a full id, its stamp, or its short ID)
+#
+# (`--shell`, a plain shell, went in v1.105.0: an agent session has its own terminal.)
+#
+# <path> as the macrospace's root just opens the macrospace. The suffix is what follows
+# the LAST colon: /a/b:c:d is path /a/b:c, conversation d; an empty suffix means none,
+# and a leading colon is part of the path.
+#
+# A thin shim: it translates the arguments into a fx-macroscope://open URL and hands it to
+# the app via `open`, which launches the app if it isn't running and pokes it if it is.
+# Everything the app can decide is decided here first, so errors land in the terminal.
+# Installed as it is, by scripts/install-cli or from the release's tarball: APP is found
+# at run time, so the same copy works on any Mac.
+set -eu
+
+APP="${FX_MACROSCOPE_APP:-$HOME/Applications/FXMacroscope.app}"
+
+usage() {
+  echo "usage: macs [<path>][:conversation]" >&2
+  exit 2
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+  # The shim keeps no data of its own: nothing to report, nothing to refuse.
+  --check-data) exit 0 ;;
+  -*) usage ;;
+  *) break ;;
+  esac
+  shift
+done
+[ $# -le 1 ] || usage
+arg="${1:-.}"
+
+# The :conversation suffix is what follows the LAST colon (see the header): empty means
+# none (but still strips the colon), a leading colon is part of the path.
+conv=""
+dir="$arg"
+case "$dir" in
+:* | ":") ;;
+*:*)
+  head="${dir%:*}"
+  tail="${dir##*:}"
+  if [ -n "$head" ]; then
+    dir="$head"
+    [ -n "$tail" ] && conv="$tail"
+  fi
+  ;;
+esac
+
+case "$dir" in
+/*) ;;
+*) dir="$PWD/$dir" ;;
+esac
+if [ -f "$dir" ]; then
+  dir=$(dirname "$dir")
+elif [ ! -d "$dir" ]; then
+  echo "macs: no such file or directory: $dir" >&2
+  exit 1
+fi
+# Symlinks resolved, as the app resolves them.
+dir=$(cd -P "$dir" && pwd)
+
+# The nearest folder at or above holding .macrospace/, else (outside every macrospace)
+# one holding .microspace/, as the app finds them. Neither: a plain folder, refused only
+# when it is the home folder or holds it (MICA won't open those anonymously).
+found() {
+  root="$dir"
+  while [ ! -d "$root/$1" ]; do
+    [ "$root" != "/" ] || return 1
+    root=$(dirname "$root")
+  done
+}
+holds_home() {
+  home=$(cd -P "$HOME" && pwd)
+  [ "$dir" = "/" ] && return 0
+  case "$home/" in "$dir"/*) return 0 ;; esac
+  return 1
+}
+if ! found .macrospace && ! found .microspace && holds_home; then
+  echo "macs: refusing to open $dir anonymously: it holds the home folder." >&2
+  echo "  open a folder inside it instead." >&2
+  exit 1
+fi
+
+# Percent-encodes every byte but the unreserved ones (A-Z a-z 0-9 - . _ ~), uppercase hex,
+# in plain POSIX sh: one hex byte per line from od, unreserved bytes printed back as
+# themselves through an octal escape. No python3 (a stub on a fresh Mac).
+percent_encode() {
+  printf '%s' "$1" | od -An -v -tx1 | tr 'a-f' 'A-F' | tr -s ' ' '\n' | while read -r h; do
+    case "$h" in
+    '') ;;
+    2D | 2E | 5F | 7E | 3[0-9] | 4[1-9A-F] | 5[0-9A] | 6[1-9A-F] | 7[0-9A])
+      # shellcheck disable=SC2059
+      printf "\\$(printf '%03o' "0x$h")" ;;
+    *) printf '%%%s' "$h" ;;
+    esac
+  done
+}
+
+# The URL: the conversation, only when set. `open` delivers it to
+# the running app, or launches the app with it. The app re-runs the same resolution, so
+# the same URL from anywhere else (a script, an older shim) behaves identically.
+query=""
+[ -z "$conv" ] || query="&conversation=$(percent_encode "$conv")"
+exec open -a "$APP" "fx-macroscope://open?path=$(percent_encode "$dir")$query"

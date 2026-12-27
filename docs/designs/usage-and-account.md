@@ -1,0 +1,206 @@
+# Usage limits and the Claude account
+
+The usage gauge, the Pacer row and pane, the Providers pane, the emergency provider, the other accounts, the prompt cache's countdown and the account in the info line.
+
+Part of MACS's [functional design](../functional-design.md) and [technical design](../technical-design.md).
+
+
+## What it does
+
+- **Claude's usage limits** (v1.37.0, fx-agents-arch backlog `20261111052139-claude-usage-display`): a quiet gauge in every window.
+  - **Where** (fl-macs-4, 29 Nov): the full gauge is at the top of the Pacer's pane, under its header; the status strip at the foot of column 1 has a short bar per window ([the navigation column](navigation-column.md)).
+  - **Until 29 Nov** it sat at the foot of the navigation column, above Open….
+  - **For the whole account:** one gauge, not one per session.
+  - **The active account's figures** (30 Nov, item 000308): the status strip and the Pacer pane's gauge show the active Claude account's figures, from the harness's `claude-accounts` line once that line has them (fx-microprotocol's gauge rule; `UsageState.shownLimits`).
+    - **Why:** the newest figures from any agent session are kept one set per source, whichever account sent them. So a session on the weekly-only `default` could hide `anthropic2`'s 5-hour bar.
+    - **So** `anthropic2` shows a 5-hour and a Weekly bar, and `default` the Weekly bar alone.
+    - **The rule is strict** (2 Dec, item 152921; fx-agents-arch's `docs/2026-12-02-pacer-switches-accounts-design.md`): once that line has come, the Claude gauge is the active account's figures, or none; never the newest from any session, which after a switch are the old account's (`UsageState.claudeLimits`).
+    - **No figures for the active account yet:** no Claude gauge, and the placeholder "No figures yet for anthropic2" in its place (`UsageState.claudePlaceholder`), in the gauge, the status strip and the Pacer pane; the Providers row names the account alone.
+    - **Without that line** (an older harness), they show the newest figures (by when they were seen) from any agent session in any window, as before.
+    - **Tests:** `ActiveAccountGaugeTests`.
+  - **Each window on its own row:** the window's name (5-hour, Weekly, Weekly Opus, Weekly Sonnet), a thin bar, the percentage used, and when it resets, in local time (`12:10 am` today, `Fri 1:00 pm` this week).
+  - **The bar:** a faint track with the used part stronger, so the used part stands out: brighter than the track, as on the phone (v1.92.1, the human: the Mac's was darker than its track); its picture is `docs/screenshots/usage-gauge/dark.png`.
+  - **Colour:** the used part in the standard blue normally (the system accent, item 040516), its text grey; orange as a window nears its cap (MICA's `allowed_warning`, or 80% used and over); red at the cap (`rejected`). "Overage in use" shows, in orange, only while it is.
+  - **The tooltip** says each window in full and when the figures were seen; a window whose reset has passed says "reset since …", with no percentage.
+  - **Greyed out, not gone** until a session reports figures (v1.45.0, the human's "grey out, don't hide"): "No usage figures yet" in the faint grey, its tooltip saying why. Only the Claude Code providers send them (fx-microprotocol's `usage-limits`, MICA's micl 1.65.0 on); an API-key provider sends none, and the placeholder then reads "No usage figures from this provider". The gauge fills as soon as a window connects to its harness (v1.130.0), not on a session's first report.
+  - **The phone** can show the same: the decoding and the wording are shared (MicroProtocol's `UsageGauge`). Each window line also carries `timeGone` (see How it is built, below); the Mac draws it as a thin line across the bar, and the tooltip says "N% of the time gone".
+  - **Extra usage** (27 Nov, macs-10, v1.206.0; fx-scopekit 7.8.0's `ExtraUsageRow`; fx-agents-arch's `docs/2026-11-27-credit-balance-design.md`): a third row under the windows, "Extra", with a bar when there is a cap (in the standard blue, as the windows' bars, since item 040516): what was spent this month and the cap ("US$5.41 of US$50.00"), "no cap", "cap reached" in red, or "Extra usage off"; "as of" a time and greyed once the figures are stale, "couldn't update" after a failed fetch (the reason in its tooltip); then the prepaid balance when the account has one, a link where it gives one. Hidden for a provider without account figures, and until a harness or session sends its first figures (so an older harness, or the claude core, shows nothing new)
+    - **Always the gauge's own account** (30 Nov, item 001153; fx-scopekit 11.4.0): the active account's spend from the `claude-accounts` line, never another account's; hidden when that line has spend but none for the active account
+  - **No pacing on the gauge** (29 Nov, macs-5): the Pace line under the windows and the 5-hour bar's pace target (pace-macs-1, v1.218.0) are gone; the pacing has a row and pane of its own (below)
+- **The Pacer row and pane** (29 Nov, macs-5, item `005235`; fx-agents-arch's `docs/2026-11-29-pacer-entity-design.md`; fx-scopekit 7.21.0's `PacerPane` and `PaceMenu`, `Views/PacerViews.swift`, `Views/PacerPaneView.swift`, `AppModel+Pacer.swift`):
+  - **The row:** in column 1 the first of the shared rows above the macrospace's root (item 124538; until then under the root, after Macromail), in every window: `Pacer · On course` in scopekit's words; greyed while there is nothing live, orange for Stopped (Stopped wins over Off)
+  - **Before the first `pacing` event** (scopekit 23.0.0): the row's state reads Starting, and the pane shows no figures; every harness paces, so there is no "Old harness" state
+  - **Its context menu** is the Pace menu: the policies (the current one ticked), an Override submenu (a group per override, each with its lengths), and Back, each choice sent to the harness as `pacing-set`; disabled until the harness's first `pacing` event
+  - **The reason line** (item 213420, fx-agents-arch's `docs/2026-12-02-pacer-switches-accounts-design.md`): the notes under the headline (`PacerPaneContent.notes`) start with the pacer's latest account switch, in scopekit's words (`PacerPane.switchNote`, from the `pacing` event's `account_switch`), e.g. "On anthropic2: anthropic spent"; none before the first switch.
+  - **The pane** (selecting the row): the headline, the switch, give-way and override notes, the policies as one segmented control (`PacerPolicyBar`; under an override the policy's segment stays selected; each `pacing` event, counted by `UsageState.pacingEvents`, sets it back to the policy in force, so a refused change snaps back), with Override as a borderless menu (a checkmark on the override standing) and a small Back to Policy button beside it, on a line of their own in a narrow column (and the policies a pop-up menu in one too narrow for the segments, as at the detail's least width); all disabled before a `pacing` event (the pacer pane design's macs-B, 30 Nov); then scopekit's sections (Windows; Slots, with the agents held for pace as links to their rows; Reserve; Accounts, the active one ticked, from the harness's `claude-accounts` line, with the last switch's line under it as on the Providers pane), redrawn each minute; scopekit's `emptyText` before a `pacing` event
+  - **The pane's look** (30 Nov, backlog `20261129034101`, the human: "pretty hellishly ugly"; then macs-42, fx-agents-arch's `docs/2026-11-30-macroscope-pacer-pane-design.md`):
+    - **Width:** at most 640 pt.
+    - **The column header:** the app's, fixed over the pane: the gauge symbol, "Pacer", then the state in grey.
+    - **The headline:** one plain line under the header, orange when stopped, with the notes under it.
+    - **The policies:** one segmented control, with Override and Back beside it (macs-B, above).
+    - **`QuietSection`** (`Views/QuietSection.swift`): each section is one, and Usage when it shows. It draws a thin divider (none over the first), a small grey title, then the content, with no box.
+    - **`QuietSectionLook`:** holds that look for every plain pane.
+    - **The order:** Windows, Slots, Reserve, Accounts (`PacerPaneContent.order`).
+    - **Slots and Reserve:** grids, the labels at the right in grey.
+    - **Accounts:** a radio mark per account, ticked for the active one (macs-6, finding 63). Another account's mark is a button that makes it the account every agent uses, through the app's `ProviderControls`, as a row in the Providers pane does (`PacerPaneView.accountSwitch`). It is greyed when the harness can't switch; a click while a switch runs does nothing.
+    - **The held row:** Slots ends with "Held for pace", the held agents as links, only while one is held (`slotGrid`).
+    - **Values:** monospaced.
+    - **Windows:** a table across the pane's width, with column titles (Window, Used, Target, Projected, Resets, Slots, Why). The figures are right-aligned in tabular digits. The limiting window is semibold, with an orange mark before its name.
+      - **Used:** the gauge's bar for that window (its time-gone mark too), which takes the spare width, then the share; a dash and an empty bar when the gauge has no line for it (macs-C, 1 Dec).
+      - **Why:** only when some window has a reason (`showsWhy`).
+      - **Under the table:** the subscription's overage line (orange, over the cap), Extra usage and the balance; then any other source's gauge and Extra usage, as the whole gauge draws them (grey out, don't hide); then the emergency line and the other accounts, as the gauge had them.
+    - **Usage:** the whole gauge under a Usage heading, first, only when there is no Windows table (no figures yet; `usageStandsAlone`); otherwise the bars are in the table and there is no Usage section.
+    - **Accounts on the same grid** (macs-45, 1 Dec): the same column and line spacing as Slots and Reserve (`gridColumnSpacing`, `gridLineSpacing`; `PacerPaneContent.accountGrid`).
+      - **Each account's line:** the mark, then the name (medium) and its age (grey).
+      - **Its windows under it:** each window's label in the label column, right-aligned in grey; its words in the value column, monospaced, orange when limited.
+      - **Broken only at spaces** (umacs-5, item 104322): the words go through `AccountWords.shown`, which puts a word joiner (U+2060) between each word's characters (`AccountWords.unbreakable`), so a time such as `11:00+11:00` never splits at its colon in a narrow column.
+      - **The words take the rest of the row** (`AccountWordsCell`): the labels keep their width (`fixedSize`), and the words cell fills the rest. Before, the Grid split the spare width between the two columns, so at 300 pt the words got about 71 pt, narrower than a time.
+      - **No unsized empty cells:** a row's empty cells are clear and of a fixed width (`emptyCell`). With `gridCellUnsizedAxes` cells, the Grid used only 163 of its 260 pt, and the words got 47 pt.
+      - **Its note** ("No figures", "Weekly only") last, in grey.
+      - **Between accounts:** a little more space (`accountSpacing`).
+    - **Nothing to show:** the empty text is a large centred note, with the disabled policies and Usage under it.
+    - **Tests:** `PacerPaneContent` draws it from a fixed pane.
+      - **`PacingTests`:** checks the Accounts grid's lines and their order.
+      - **`AccountWordsTests`:** draws the Accounts grid at the column's least width (`ImageRenderer`) and reads the words cell's width (`accountWordsWidths`, a test-only environment value). The cell must be wider than every word, and the words, laid out with TextKit at that width, must break only at spaces. It also checks the breaks at every width up to the column's least.
+      - **`OutsidePacerPaneSnapshotTests`:** saves `docs/screenshots/pacer-pane/` (live, stopped, empty, and live at the column's least width under a standing override, so Override and Back wrap to their own line, the policies are a pop-up menu, and each window's figures go on a line under its bar, `narrow.png`; and the Accounts at that width, `accounts-narrow.png`), with the gauge's own lines; nothing is drawn past the pane's width, or past the column at its least width.
+  - **No old-harness state** (4 Dec, item 105914): every harness paces, so the app never tells one apart by its build.
+    - **Before the first `pacing` event:** the row reads `—` and the pane "No figures yet".
+    - **A far window** gets no `pacing` (as before), so its row reads `—`.
+  - **Its own place and slots:** the row is a place in Back and Forward (`Place.pacer`) and keeps its own side columns (`SlotOwner.pacer`, `ItemKey.pacer` in the layouts file)
+- **The Providers pane** (30 Nov, item 092509; fx-agents-arch's `docs/2026-11-29-providers-item-design.md`; `Views/ProvidersViews.swift`, `AppModel+Providers.swift`); its row is in [the navigation column](navigation-column.md):
+  - **Layout** (1 Dec, macs-a of fx-agents-arch's `docs/2026-11-30-macroscope-providers-screen-design.md`): the app's `ColumnHeader` (the providers symbol, "Providers", then the row's words in its sidebar style: secondary, orange for a warning, red for an error), a divider, then a scrolling body at most the Pacer pane's width (`maxWidth`, 640), padded 20
+  - **Sections:** each a `QuietSection`, in the order `ProvidersPaneSections.shown` gives: Claude Code accounts (so titled since 3 Dec), Global default provider (150511; was Default provider), then Extra usage and balance and Emergency when they show
+  - **Tests:** `ProvidersPaneSectionsTests` checks the order, which sections show and their titles
+    - **`OutsideProvidersPaneSnapshotTests`** (macs-51): saves `docs/screenshots/providers-pane/` (`providers.png`, and `older-harness.png` with the rows greyed), from fixed figures and fake controls; the pane is drawn, reaching towards its width, and nothing is drawn past it; the resets print as clock times, so the PNGs are for the eye, not a pixel baseline
+  - **Claude Code:** each account from the `claude-accounts` line, merged with the harness's listing (`fx-microharness --claude-accounts --json`, read when the pane appears and after a switch or an add; tour finding 46): the active one first and ticked, its email beside it, accounts with no figures yet listed too, with its windows in scopekit's words (orange when limited), the figures' age, and "No figures" or "Weekly only" where they apply; redrawn each minute
+  - **An older harness** (no `claude-accounts` line): the gauge's window lines for the newest `claude-subscription` figures; "No accounts' figures yet" before any
+  - **With no accounts and no figures:** the listing's note stands in, while the list is being read or after it failed (`ClaudeAccountRunner.listingNote`, through `ProviderControls.listingNote`)
+  - **Radio rows** (1 Dec, macs-c of the providers-screen design): each account is one row, laid out as the Pacer pane's Accounts rows:
+    - the mark: ticked in the tint when active, an empty circle otherwise, a small spinner while a switch makes it active (`ClaudeAccountRunner.switchingTo`, through `ProviderControls.switchingTo`), whichever pane started it
+    - the name, with the email and the figures' age under it; the names column is as wide as the widest (`AccountNamesWidth`), so the window words line up
+    - the window words in monospaced digits, orange when limited, then the note; broken only at spaces, as in the Pacer pane (`AccountWords.shown`)
+  - **A click on an inactive row:**
+    - runs `ClaudeAccountRunner.switchTo` (`App/ClaudeAccountRunner.swift`, which replaced the Claude Account menu on 30 Nov)
+    - the active row does nothing
+    - the mark moves when the listing is read again
+  - **Greyed:**
+    - every row while a switch or a sign-in runs
+    - every row when the harness can't switch, with `ProviderMenuOwner.needsNewerHarness` under them
+  - **Tooltips and accessibility:**
+    - a pure `AccountChoice` (active, inactive, switching, can't switch) gives the tooltip
+    - each row is one element: labelled with the name, its value the window words and the note
+    - it is a button, selected when active, with id `provider-account:NAME`
+  - **Tests:** `AccountChoiceTests`
+  - **What a switch reports** (1 Dec, macs-b and macs-d of fx-agents-arch's `docs/2026-11-30-macroscope-providers-screen-design.md`):
+    - **While it runs:** `ClaudeAccountRunner.switchingTo` names the account
+    - **A success:** keeps `lastSwitch`: the name, the time, and the harness's last line, which says what happens to held agents; no alert
+    - **A failure:** raises the alert, as before, and keeps no `lastSwitch`
+  - **The switch line** (`AccountSwitchLine`, in `Views/ProvidersViews.swift`):
+    - reads "Switched to NAME at HH:MM: ", then the harness's last line, in callout secondary
+    - drawn under the accounts here and under the Pacer pane's Accounts, so a switch from either reports on both
+    - indented on both panes to start under the names: the mark column (`ProvidersPaneView.markWidth`, which the Pacer pane's marks share) plus each pane's column gap (`PacerPaneContent.switchLineIndent` on the Pacer pane)
+    - reaches the runner through `ProviderControls.lastSwitch`
+    - hidden when the listing's active account is another; shown when there is no listing
+    - **Tests:** `AccountSwitchLineTests`
+  - **When `lastSwitch` clears:**
+    - at the next switch
+    - when a listing's active account is another (a switch made elsewhere)
+    - on relaunch (it isn't saved)
+  - **Add Account…:**
+    - a bordered small button at the foot of the section, under the names
+    - asks for a name, then shows the "Sign in in your browser…" sheet with Cancel while `--add-claude-account` runs, as the menu did
+    - greyed while the harness can't switch
+  - **Default provider:** a radio list (`Views/DefaultProviderList.swift`, macs-50), re-read each minute and after a set
+    - **Rows:** MICA's providers, a thin divider, then the shorthands (`ProviderChoices.rows(_:)`, per level: this list is the global level and ticks the user's default, `globalName`); the default's mark filled in the tint, the Locator's pane's marks
+    - **Titles** (3 Dec, fx-agents-arch's `docs/2026-12-03-distinct-account-provider-names-design.md`): the provider's display name, then its configured name in brackets, "Anthropic API (anthropic)" (`ProviderDisplayName.titled`); the name alone when the two are the same. The help says the title; the identity and the accessibility identifier stay the configured name
+    - **A click** on an unchosen row runs the set of the runner (`ProviderMenuOwner.setDefault`, 150511: the global level, in the window's macrospace root as working directory); the chosen row runs nothing (`ProviderChoices.action`)
+    - **While a set runs:** that row's mark is a spinner, and every row is greyed; greyed too when the harness can't set
+    - **Caption:** "New agents start on it. Running agents keep theirs.", or why the harness can't set
+    - **The macrospace's default** (150511): while this window's macrospace sets its own, a second caption under the list says "This macrospace uses NAME (Macroservices › Default Provider)" (`ProvidersPaneView.macrospaceCaption`)
+    - **The Default Provider pane** (Macroservices, `Views/DefaultProviderPaneView.swift`): one quiet section, "Default provider of this macrospace", the same list at the macrospace level
+      - **First row:** "Global default (NAME)", ticked while the macrospace sets none; a click clears the macrospace's own (`--unset-default-provider --macrospace ROOT`)
+      - **Then each provider,** ticked when the macrospace sets it; a click sets it (`--set-default-provider NAME --macrospace ROOT`)
+      - **A caption** names the file that sets it (`.macrospace/microspace.local.toml`), while one does
+      - **Every click** shows the busy state, then the alert with the command's report
+  - **Extra usage and balance:** the gauge's Extra row, when it shows
+  - **Emergency:** the emergency line and its For All items, when a provider is named
+  - **Shared code:** both buttons reach the menus' owners through `ProviderControls`, which the `WindowManager` hands each window's model; nothing is copied
+  - **Its own slots:** it keeps its own side columns, as the Pacer does (`SlotOwner.providers`, `ItemKey.providers` in the layouts file)
+  - **The Pacer pane keeps** its gauge and emergency lines for now
+  - **Free since** (v1.116.0): once a window's reset has passed, its row reads "free since 4:30 pm" in place of the stale reset time.
+  - **The next window is started for you** (v1.116.0): FXMacroscope runs `fx-microharness --start-window` when the five-hour window resets, on launch and on wake, so no idle time is lost. Off unless `[usage] start-window = true` is set in the user's MICA config (hours: `start-window-hours`, default 07:00-23:00); the harness decides, and no UI shows.
+- **The emergency provider** (29 Nov, em-macs-1, macs-9; fx-agents-arch's `docs/2026-11-28-accounts-and-limits-design.md`; FXIsoscope's em-isos-1 is the phone's):
+  - **Per agent:** `/emergency-on` and `/emergency-off` in its transcript, when its microspace names a provider; Use Emergency Provider left the Agent menu with macs-14 and the row menus with macs-15 (the menus redesign)
+  - **The model's switch** (`switchEmergency`) stays, held (`emergencyHold`) when: another MICA has the agent; its microspace has no mail (a scratch or anonymous one), so it has no address (the awake file's own agent, which maha wouldn't switch, went with 103935)
+  - **Inactive agents** show their state from the harness's listing, old-store agents as well as packages; after a switch the rows relist at once and again two seconds later
+  - **For all:** a line under the gauge, `Emergency: fireworks` in grey, or `3 on fireworks` in red while agents are switched; it is a menu with Emergency Provider for All and Emergency Off for All
+  - **The same items** are in the Providers pane (`EmergencyFooterView`), and as buttons in the Resumer's view
+  - **A switched agent:** a red `emergency` badge on its row (and its viewer's), and a red-tinted composer
+  - **The transcript divider** ("Switched to the emergency provider …") is scopekit's replay, as on the phone
+  - **Claude has quota again:** said in green under the gauge while agents are switched and the active account is free; nothing switches back by itself
+    - The Resumer's view says it too, but only while it shows (a resume queue with entries), so the gauge is where to look
+  - **A reset while the app was quit is not told:** the reset watch's first look only primes it
+  - **Not connected:** the items are disabled, their tooltip saying why
+- **The other accounts** (054843): a line each under the gauge, from the harness's `claude-accounts` line, orange while a window is limited; when a limited window of one resets, a notification says so once
+- **The prompt cache's countdown** (v1.102.0, the human, fx-agents-arch backlog `20261113125347-cache-countdown`): the time until the provider's prompt cache expires, so he knows whether replying now is cheap.
+  - **Since 4 Dec (item 142724)** it is a ring beside the context bar, with the time after it; see the info line below.
+  - **The time:** minutes and seconds at ten minutes or less (`4:12`), whole minutes above (`52m`), hours and minutes for an hour's cache (`1h 0m`); amber under a minute; faint and `cold` once past.
+  - **Where it comes from:** each prompt restarts it from MICA's `cache_expires_at` (fx-microprotocol 1.92.0); a provider that states no lifetime, or an older MICA, shows no ring.
+  - **Mid-turn** (v1.118.0): MICA's `context-status` event (fx-microprotocol 1.103.0) moves the percentage and the countdown as the core reports them, each field optional; the last value of each is kept and the next prompt overrides them.
+- **The provider's display name** (finding 102; since 2 Dec, 163713, scopekit 14.1.0): `ProviderDisplayName.of` takes the `display_name` MICA sends on `provider-changed` (`MicaTranscript.providerDisplayName`).
+  - **The fallback,** for an older MICA, guesses from the label: `claude-code` and `claude-code-*` read "Claude Code"; `anthropic` and `anthropic-*` read "Anthropic API"; `openai*` reads "OpenAI API".
+  - **The `/` form** (`claude-code/opus`, a tier-run agent's label) matches on the part before the `/`.
+  - **Any other label** shows as it is.
+- **The Claude account in the info line** (28 Nov, v1.216.0, acct-macs-1, arch's item `022548`; scopekit 7.18.0): when MICA names the Claude account an agent runs under (`provider-changed`'s `account`), its name follows the provider's, in brackets (since 5 Dec, item 085024): `claude-code (work)  ›  large`. The name only, never an email or a token; nothing when MICA leaves it out, and never without a provider. The name is untrusted: control characters are dropped and it is cut to 32 characters. The rows and the inspector show no provider, so they show no account either.
+- **The default account reads `anthropic1`** (3 Dec, was `anthropic` from 1 Dec; fx-agents-arch's `docs/2026-12-03-distinct-account-provider-names-design.md`; `ClaudeAccounts.shown`):
+  - **Where:** the info line's trail, the Providers pane's and Pacer pane's account rows and tooltips, the switch line, the other accounts' lines under the gauge, the reset notification, and the rows' Limited words (`LimitStatus.shown`).
+  - **The Pacer pane** draws the wire's `shown` name for each account.
+  - **Not yet everywhere:** the words scopekit draws (the Limited words, the pacer's switch note, and a wire row with no `shown`) still say `anthropic` until scopekit's own change.
+  - **Stored as `default`:** ids, switches and matching keep the stored name; only what is drawn changes.
+  - **Aliases:** `anthropic` and `anthropic1` read as `default` wherever names are matched (`ClaudeAccounts.stored`), so the Providers pane merges a listing that names either into the `default` row.
+  - **Add Account…** refuses `default`, `anthropic` and `anthropic1`, as the harness does.
+- **The info line** (2 Dec, 163713, fx-agents-arch `docs/2026-12-02-provider-display-names-design.md`; in this order since 3 Dec, item 051920; a chain over a context bar and a cache ring since 4 Dec, item 142724, fx-agents-arch `docs/2026-12-03-context-bar-cache-ring-design.md`):
+  - **The block:** scopekit's `ComposerStatusView` under the composer, two rows, in caption type.
+  - **Row one, the chain:** the provider's label in lower case with the account in brackets, then tier and model, joined by a dim `›` (`TranscriptStatus.trail`, scopekit's `StatusChain`): `claude-code (anthropic2)  ›  large (opus-5-5)`; for any other provider, no account: `anthropic  ›  large (opus-5-5)`. One line, cut in the middle when narrow.
+  - **The label, not the display name** (5 Dec, item 085024, the human): the menus and the providers list keep the display names (`Claude Code`). Settings' Running now uses the same chain.
+  - **Row two:** a bar for the context used and `42% of context`, blue, orange from 80%, red from 90%.
+  - **The cache ring and its time** sit at the right, beside both rows. Each shows only when known; the ring is drawn once, with no timeline, while the pane is hidden.
+  - **The account** only for Claude Code, and only when MICA names one. Claude Code is known by its label (`claude-code`, `claude-code-*`, `claude-code/…`), never by the shown name, so a display name of its own keeps the account; isos does the same.
+  - **The tier and model** as one step, `large (opus-5-5)`, or either alone with no brackets; the tier as MICA sends it (`large`, `Max`).
+  - **The model** (`StatusChain.modelName`): the last `/` segment of MICA's `model`, lowercase, with a leading `claude-` dropped (`glm-5p3-flash`, `opus-5-5`); from an older MICA, the model in a label of the `/` form (`claude-code/opus`, item 104006).
+  - **The label** (`claude-code-opus`) is only in the line's tooltip: `Provider label: claude-code-opus` (`TranscriptStatus.labelHelp`).
+  - **Settings' agent row** shows the same words (`SettingsTarget`'s `runningNow`).
+- **Before an agent runs: `Starts on …`** (29 Nov, fa-macs-3, arch's item `054643`; scopekit's `HarnessStartsWith`, fx-macroharness 1.156.0):
+  - **What shows:** what the agent will start with, as the live chain: `Starts on claude-code (anthropic1)  ›  large (opus)`. The composer's has the label in its tooltip, as the live line does. One dimmed line (`.tertiary`), with no bar and no ring.
+  - **Where:** under the composer of an agent mid-start until MICA speaks (`hello` or `provider-changed`, so an older MICA without `provider-changed` hides it too; macs-9 review, F2); on an inactive folder agent's start screen, which has no composer. Not for an agent active in another app.
+  - **Where it comes from:** the harness resolves it; the app never maps a tier. A folder agent's is the listing's `starts_with` (`Conversation.startsWith`, set on an inactive row by `MicroSpaceStore.reconcile`, kept while it runs). A file agent's is its asleep summary's (`ViewerSession.takeStartsWith(from:)`, kept as it wakes, cleared by a sleeping summary without one).
+  - **The code:** `TranscriptStatus.startsWith(_:)` builds the line; `startsWith(_:asleep:provider:micaVersion:)` decides when the composer shows it, and the composer passes it to `ComposerFooterNotes` (`startsOn`) through the pane's `startsWith` closure.
+  - **Nothing shows** when the harness sends none: an older harness, an orphan, a broken config, an old-store agent.
+  - Tests: `TranscriptStatusTests`, `StarredRowsTests.theStartsWithLineFollowsTheSleepingSummary`, `PackageAgentTests.anInactiveRowTakesWhatItStartsWithFromTheListing`.
+
+
+## How it is built
+
+- **Claude's usage limits** (v1.37.0, backlog `20261111052139-claude-usage-display`; fx-microprotocol 1.79.0's `usage-limits`, spec in its `docs/usage-limits.md`):
+  - **Scopekit pieces 5 and 6 in `WindowHarness`** (16 Nov): `microspacesChanged` also goes to a `HarnessFolderList` (receive only; macs never asks for `microspaces`), and the scratch-list change is read from its `items`; the registry list and the focus send go through `HarnessClient.sessions()` and `focus(session:)` (typed `Result`s, a stale reply dropped by `token`). Both sends happen one run-loop turn after the call (`request` is async over `send`), so tests `await settle()` before reading the frames. Not used: `HarnessConversationList` (macs lists conversations from disk, `ConversationIndex`, never by the harness `conversations` request), `pushRegister`/`pushUnregister` and `HarnessStreamLine` (the in-process harness speaks stdio, not HTTP).
+  - **Shared, for the phone too** (fx-scopekit's `MicroProtocol`, `UsageLimits.swift`): `MicaUsageLimits` decodes the frame (`source` and `observed_at` required, all else optional; a window without a name is skipped), `MicaMessage.usageLimits` carries it, and `MicaTranscript.usageLimits` keeps a session's newest. `newest(_:)` keeps the newest per `source`, `keeping(_:over:)` the newer of two. `UsageGauge` is the presentation: a `Line` per window (`label`, `percent`, `resets`, `resetTime`, `level`, `isLimiting`; `short` and `full`), the overall `level`, and `overage` only while in use. Levels: `rejected` is `error`; `allowed_warning` or `warningShare` (0.8) and over is `warning`; a window past its `resets_at` has no percentage and reads "reset since …". Times are in `timeZone` (the Mac's own), `h:mm am` today, with the weekday within six days, else the date too.
+  - **Time gone** (v1.122.0, additive, no wire change): `Window.length` (`five_hour` 5 h, `seven_day` and `seven_day_*` 7 days, else nil; also `Window.length(ofWindowNamed:)`) and `Window.timeGone(now:)` = `1 - (resetsAt - now)/length` clamped to 0…1, nil when the length is unknown, `resetsAt` is missing or the reset has passed. `UsageGauge.Line.timeGone` carries it (init parameter `timeGone:`, default nil), so the phone draws from the same value. The Mac's `UsageBar` draws it as a 1.5 pt white line (`markOpacity` 0.75) across the full bar height; none when nil; the tooltip appends it via `UsageGaugeView.fullWithTime`.
+  - **The Mac:** `ProtocolPane` turns the message into `SessionEvent.usageLimits`; `AppModel.handle` reports it to its `usageBoard`, a `UsageLimitsBoard` (scopekit) the `WindowManager` owns and gives every model it makes, so every window shows the account's newest figures. `Views/UsageGaugeView.swift` draws them in the Pacer's pane (`PacerPaneView.swift`, since fl-macs-4; `NavbarView`'s footer before), redrawn each minute; `AppModel.statusStrip(now:)` and `Views/ListFootView.swift` draw column 1's strip from the same board (in AppKit: each bar a `UsageBarView`, drawn as `UsageBar` is); each line's share as a `UsageBar` (v1.92.1: a capsule track of the text colour at `trackOpacity`, the used part in the standard blue at the normal level (item 040516; it was the text colour at `fillOpacity`), else the level's colour; a linear `ProgressView` tinted `.secondary` came out darker than its AppKit track in dark mode, the reverse of iOS's, and doesn't draw faithfully in a cached display; `OutsideUsageGaugeSnapshotTests` measures the used part against the track in both modes, checks each level's fill and the time-gone mark in light and dark (`levels-light.png`, `levels-dark.png`), and draws `docs/screenshots/usage-gauge/`; `StandardBlueFillTests` checks the fills); while the board is empty, its `placeholder` line in the tertiary grey (v1.45.0, grey out, don't hide). Not saved: a relaunch waits for the next report.
+  - **Extra usage** (macs-10, scopekit 7.8.0's `UsageSpend`, `UsageSpendBoard` and `ExtraUsageRow`): the harness's `usage-spend` (`HarnessMessage.usageSpend`, via `WindowHarness.onUsageSpend`) and a session's (`MicaMessage.usageSpend`, which `ProtocolPane` turns into `SessionEvent.usageSpend` for `AppModel.handle`) both `keep` into `UsageState.spend`, newest per source. `UsageGaugeView` draws an `ExtraUsageView` under each source's windows from `extraRow(_:source:now:)`, which reads `UsageState.shownSpend(source:)`: the active account's `ClaudeAccounts.Account.spend` once the `claude-accounts` line carries spend for that source (item 001153), else the board's newest for an older harness. The Pacer pane's currency reads it too. The row is `ExtraUsageRow.make` (with `providerReportsUsage`, false too while the source has no spend, so no grey `Extra usage —`): nothing when `.hidden`, the bar when `bar` is set, the text and the balance tinted by their `Cue` (`style`, `fill`), the balance a `Link` when it has one. Tests: `UsageLimitsBoardTests`.
+  - **Pace** (scopekit's `Pacing`, `PacerPane`, `PaceMenu` and `PacingChange`):
+    - the harness's `pacing` (`HarnessMessage.pacing`, a last value, local harness only) reaches `WindowHarness.onPacing`
+    - `AppModel+Harness` wires it to `UsageState.keep(pacing:change:)`, which keeps the event and a `changePacing` closure calling `WindowHarness.setPacing` (`HarnessClient.setPacing`) on the same harness
+    - the pacer's words come from the Pacer row and pane (`UsageState.pacerPane`), not from under the gauge: see "The Pacer row and pane" above
+    - the Pace menu's policies are buttons with a checkmark on the current one (`PaceMenuItems`), not toggles: a `Binding`'s closures are `@Sendable`, and the change is main-actor
+    - Tests: `PacingTests`
+  - **Starting the next window** (v1.116.0, `App/WindowStarter.swift`): an app-lifetime scheduler started from `AppDelegate`. It runs `/bin/zsh +m -lic "fx-microharness --start-window"` (login shell, for the PATH `claude` needs) at `claude-subscription`'s `five_hour` `resets_at` in `$(user-state)/usage-limits.json` plus 5 s, on launch and on `NSWorkspace.didWakeNotification`; never two at once, 3-minute timeout, last output line logged (`start-window` category); then re-reads the file and reschedules (30 min retry when no future reset is known). "Free since" is `UsageGaugeView.rowTime`, built from `UsageGauge.Line.resets`, so `MicroProtocol` is unchanged.
+    - **It never outlives a quit** (033844): each run is a process group of its own (`App/HarnessRun.swift`, `posix_spawn` with `POSIX_SPAWN_SETPGROUP`). The timeout and a quit send SIGTERM to the whole group, then SIGKILL after 2 s. `AppDelegate.waitForChildren` waits for it with the panes' children (`WindowStarter.shutDown`), and `applicationWillTerminate` kills what is left (`killNow`). `Process.terminate()` reached only the zsh, which ignores SIGTERM.
+- **The emergency provider** (em-macs-1):
+  - **The values** (`MacsModel/EmergencyStatus.swift`): `AgentEmergency` (from a summary's `agentEmergency` and `agentEmergencyProvider`, or a listing's `emergency` and `emergencyProvider`; a copy or lost agent offers nothing) and `EmergencyStatus` (the providers, from the `claude-accounts` line, else the agents'; the switched agents, each counted once by microspace and stamp; the titles and the `count` and `line` words); `claudeHasQuota` and `accountLines` read `MicroProtocol.ClaudeAccounts`
+  - **Sending** (`App/AppModel+Emergency.swift`): `switchEmergency` and `setEmergencyForAll` call `WindowHarness.setEmergency` (scopekit's `HarnessClient.setEmergency`, scope `.agents(["CODE/STAMP"])` or `.all`); the harness never answers, and the new state comes in the next summary or listing; a refusal is an `AppAlert`
+  - **Greying** (`emergencyHold`): one reason per case (elsewhere, not connected, no address), used by `canDo` and `note` alike
+  - **Relisting** (`relistAfterEmergency`): `refreshConversations` at once and after `emergencyRelistDelay`; a per-agent switch relists its microspace, an all-agents switch every one
+  - **Old-store rows** (`ConversationIndex.emergencies`, `AppModel.listedEmergencies`): the listing's old-store items' emergency, by stamp, merged into the disk's rows by `ConversationIndex.merged`; `MicroSpaceStore.reconcile` gives it to an inactive row only, a running one's coming from its summary
+  - **Drawing:** `Views/EmergencyViews.swift` (`EmergencyFooterView`, `EmergencyLineView`, `EmergencyForAllItems`) under `UsageGaugeView`; `EmergencyBadge` in `ViewerRow.swift`; `composerCard(emergency:)` in `TranscriptView`; `ClaudeAccountMenuOwner.addEmergencyItems`; `ResumingContent`'s `.emergencyOn` and `.emergencyOff` actions
+  - **Resets** (`AccountResetWatch`, `WindowManager+AccountResets.swift`): the first look only primes it; then each limited window of a non-active account whose reset has passed is told once through `AttentionNotifier.notifyAccountReset`
+  - **Tests:** `EmergencyStatusTests`, `EmergencyListingTests` (the listing onto inactive rows) and `EmergencyAppTests` (the agent's item, the channel, the Resumer's view's buttons and note, the spoken badge)

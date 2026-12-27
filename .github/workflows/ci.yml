@@ -1,0 +1,114 @@
+name: ci
+
+# Started by hand (or by `ci-run`), never on a push (094501, 132229's shape). The Xcode path is
+# the laptop's Xcode, pinned. Suites: `check` (both test suites and a debug build) and
+# `release` (a signed release build, on a tag only).
+#
+# Left off the runner: FX_MACROSCOPE_FRONT_TESTS (run at release by hand) and
+# FX_MACROSCOPE_E2E (needs the real MICA).
+run-name: ci [${{ inputs.suite }}]
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: The suite to run
+        type:        choice
+        options:     [check, release]
+        default:     check
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.suite }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+
+jobs:
+  check:
+    if: inputs.suite == 'check'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: fx-macroscope
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fx-macroscope
+          fetch-depth: 0   # stamp-version reads the tags and the commit count
+
+      - name: Turn on ssh to localhost
+        run: |
+          sudo systemsetup -setremotelogin on
+          test -f ~/.ssh/id_ed25519 || ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys
+          ssh-keyscan -H localhost >> ~/.ssh/known_hosts
+
+      - name: Tests (the inside suite, and the outside suite switched on)
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: swift test --scratch-path tmp/swift-build
+
+      - name: Build the debug app
+        run: scripts/make-app debug
+
+      - name: Zip the app
+        run: ditto -c -k --keepParent tmp/FXMacroscope-dev.app tmp/FXMacroscope-dev.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name:           FXMacroscope-dev
+          path:           fx-macroscope/tmp/FXMacroscope-dev.zip
+          retention-days: 7
+
+  # A release run on anything but a v* tag would skip every job and go green with no app.
+  release-needs-a-tag:
+    if: inputs.suite == 'release' && !startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "suite release runs on a v* tag only, not on ${{ github.ref }}" >&2
+          exit 1
+
+  release:
+    if: inputs.suite == 'release' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: xcode-27
+    timeout-minutes: 60
+    environment: signing   # the only job that sees the signing secrets
+    defaults:
+      run:
+        working-directory: fx-macroscope
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fx-macroscope
+          fetch-depth: 0
+
+      - uses: ./fx-macroscope/.github/actions/import-signing-certificate
+        with:
+          p12:      ${{ secrets.SIGNING_CERTIFICATE_P12 }}
+          password: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+
+      - name: Build the release app
+        env:
+          SIGN_APP_REQUIRE_IDENTITY: '1'   # fail, never fall back to ad hoc
+        run: scripts/make-app release
+
+      - name: Check the signer
+        run: codesign -dvv tmp/FXMacroscope.app 2>&1 | grep -q '^Authority=FXMacroscope$'
+
+      - name: Zip the app
+        run: ditto -c -k --keepParent tmp/FXMacroscope.app tmp/FXMacroscope.zip
+
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name:           FXMacroscope
+          path:           fx-macroscope/tmp/FXMacroscope.zip
+          retention-days: 7

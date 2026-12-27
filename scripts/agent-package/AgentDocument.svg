@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>An agent package: the navigation panel's agent sparkle, filled blue</title>
+  <!-- scki's RowIconGeometry.sparkle (waist 0.50, tip 0.10) at 824 points, centred;
+       the idle tone's muted blue (StatusTone.idle: system blue with 0.4 of white).
+       AgentDocument.icns is made from this file by scripts/agent-package/make-icns. -->
+  <path d="M 553.20 141.20 C 553.20 302.10 721.90 470.80 882.80 470.80 A 41.20 41.20 0 0 1 882.80 553.20 C 721.90 553.20 553.20 721.90 553.20 882.80 A 41.20 41.20 0 0 1 470.80 882.80 C 470.80 721.90 302.10 553.20 141.20 553.20 A 41.20 41.20 0 0 1 141.20 470.80 C 302.10 470.80 470.80 302.10 470.80 141.20 A 41.20 41.20 0 0 1 553.20 141.20 Z"
+        fill="#66afff"/>
+</svg>

@@ -1,0 +1,52 @@
+#!/bin/zsh
+# Sign an app bundle: the one home of the signing step, used by scripts/make-app and the
+# GitHub workflow (094501).
+# Usage: scripts/sign-app <bundle.app>
+#
+# Signs with the self-signed "FXMacroscope" identity: a real identity is STABLE across
+# rebuilds, so Keychain ACLs and TCC grants ("Always Allow") keep matching, and it shows
+# no person's name. Falls back to ad hoc when the identity is missing, and when it LISTS
+# but cannot SIGN (an SSH session has no SecurityAgent context, so codesign fails with
+# errSecInternalComponent). An ad-hoc signature changes every build, so expect a one-time
+# Keychain re-prompt after installing such a build.
+# SIGN_APP_REQUIRE_IDENTITY=1 (the release job) refuses the ad-hoc fallback: it fails instead.
+# Verifies with codesign --verify --deep --strict and prints which identity signed.
+set -euo pipefail
+
+bundle="${1:?usage: $0 <bundle.app>}"
+identity_name="FXMacroscope"
+
+signed=no
+# `find-identity -v` lists trusted identities only; the name must match exactly.
+if security find-identity -v -p codesigning 2>/dev/null | grep -q "\"$identity_name\""; then
+  if codesign --force --sign "$identity_name" "$bundle" >/dev/null 2>&1; then
+    signed=yes
+  else
+    echo "note: signing as $identity_name failed (SSH session?); falling back to ad hoc" >&2
+  fi
+fi
+# Second choice, until make-signing-cert lands in macs-2 (which removes this): the owner's Apple
+# Development identity, so a Mac without FXMacroscope keeps a stable signature and no
+# publish-token Keychain prompt. Never for a release (SIGN_APP_REQUIRE_IDENTITY).
+if [[ "$signed" != yes && -z "${SIGN_APP_REQUIRE_IDENTITY:-}" ]]; then
+  apple="$(security find-identity -v -p codesigning 2>/dev/null | awk '/Apple Development/ {print $2; exit}')"
+  if [[ -n "$apple" ]] && codesign --force --sign "$apple" "$bundle" >/dev/null 2>&1; then
+    signed=apple
+  fi
+fi
+if [[ "$signed" != yes && "$signed" != apple && -n "${SIGN_APP_REQUIRE_IDENTITY:-}" ]]; then
+  echo "refusing to sign ad hoc: SIGN_APP_REQUIRE_IDENTITY is set and $identity_name did not sign" >&2
+  exit 1
+fi
+if [[ "$signed" == no ]]; then
+  codesign --force --sign - "$bundle" >/dev/null
+fi
+
+codesign --verify --deep --strict "$bundle"
+if [[ "$signed" == yes ]]; then
+  echo "signed $bundle as $identity_name"
+elif [[ "$signed" == apple ]]; then
+  echo "signed $bundle with the Apple Development identity"
+else
+  echo "signed $bundle ad hoc"
+fi

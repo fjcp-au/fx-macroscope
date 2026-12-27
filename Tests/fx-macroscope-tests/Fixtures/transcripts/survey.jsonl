@@ -1,0 +1,23 @@
+{"type": "history-begin", "conversation": "2026-11-19-134500+1100", "reason": "start"}
+{"type": "history", "entry": {"kind": "compaction", "seq": 1, "at": "2026-11-19T09:00:00+11:00", "summary": "**Primary request:** check your macromail.\n\n- Act on arch's messages\n- Reply, archive, push", "core": "claude-code", "kept": 0, "pre_tokens": 266842, "post_tokens": 5623}}
+{"type": "history", "entry": {"kind": "user", "seq": 2, "at": "2026-11-19T09:01:00+11:00", "text": "Can you make the hover hand show over links, and tell me what `LinkedText` does?", "context": "[editor: Sources/fx-macroscope/Views/LinkPointer.swift, cursor at 42:7]"}}
+{"type": "history", "entry": {"kind": "user", "seq": 3, "at": "2026-11-19T09:01:30+11:00", "text": "check your macromail: 1 new (arch) [20261119024144-arch-macs]", "origin": "mail"}}
+{"type": "history", "entry": {"kind": "assistant", "seq": 4, "at": "2026-11-19T09:02:00+11:00", "text": "Reading the file first.", "calls": 2}}
+{"type": "history", "entry": {"kind": "tool_call", "seq": 5, "at": "2026-11-19T09:02:01+11:00", "call_id": "c1", "tool": "read-file", "arguments": {"path": "Sources/fx-macroscope/Views/LinkPointer.swift", "offset": 40, "limit": 70}}}
+{"type": "history", "entry": {"kind": "tool_result", "seq": 6, "at": "2026-11-19T09:02:01+11:00", "call_id": "c1", "tool": "read-file", "ok": true, "content": "99 lines\n     1\timport SwiftUI"}}
+{"type": "history", "entry": {"kind": "tool_call", "seq": 7, "at": "2026-11-19T09:02:02+11:00", "call_id": "c2", "tool": "run-shell", "arguments": {"command": "swift build 2>&1 | tail -5\ngit status --short"}}}
+{"type": "history", "entry": {"kind": "tool_result", "seq": 8, "at": "2026-11-19T09:02:09+11:00", "call_id": "c2", "tool": "run-shell", "ok": false, "content": "error: cannot find 'Foo' in scope\nexit code: 1"}}
+{"type": "history", "entry": {"kind": "tool_call", "seq": 9, "at": "2026-11-19T09:02:10+11:00", "call_id": "c3", "tool": "edit-file", "arguments": {"path": "Sources/fx-macroscope/Views/LinkPointer.swift", "old_string": "  @Entry var linkIsActive: @Sendable (URL) -> Bool = { _ in true }", "new_string": "  @Entry var linkIsActive = LinkPredicate.all"}}}
+{"type": "history", "entry": {"kind": "tool_result", "seq": 10, "at": "2026-11-19T09:02:10+11:00", "call_id": "c3", "tool": "edit-file", "ok": true, "content": "edited"}}
+{"type": "history", "entry": {"kind": "tool_call", "seq": 11, "at": "2026-11-19T09:02:11+11:00", "call_id": "c4", "tool": "run-shell-unsandboxed", "arguments": {"command": "git push"}}}
+{"type": "history", "entry": {"kind": "tool_result", "seq": 12, "at": "2026-11-19T09:02:12+11:00", "call_id": "c4", "tool": "run-shell-unsandboxed", "ok": true, "content": "pushed"}}
+{"type": "history", "entry": {"kind": "assistant", "seq": 13, "at": "2026-11-19T09:03:00+11:00", "text": "## What `LinkedText` does\n\nIt draws **one joined** `AttributedString`, and a hidden copy records where the links are:\n\n- the recorder stores each link run's *rectangle*\n- `onContinuousHover` shows the [pointing hand](https://example.com/pointer) over them\n- an `#anchor` with no heading stays an arrow\n\n```swift\nstruct LinkPredicate: Equatable, Sendable {\n  var anchors: Set<String>?\n  static let all = LinkPredicate(anchors: nil)\n}\n```\n\n> A quote, for the survey.\n\n1. First\n2. Second\n\n| Kind | Hand |\n|------|------|\n| web  | yes  |\n| file | yes  |\n", "calls": 0}}
+{"type": "history", "entry": {"kind": "shell", "seq": 14, "at": "2026-11-19T09:04:00+11:00", "command": "git log --oneline -3", "output": "497712b Pin scopekit 6.1.0\n26cd17a Hand over links\nc2e48ff Release", "code": 0, "shared": false}}
+{"type": "history", "entry": {"kind": "notice", "seq": 15, "at": "2026-11-19T09:05:00+11:00", "text": "Switched provider to claude-code", "voice": "harness"}}
+{"type": "history", "entry": {"kind": "notice", "seq": 16, "at": "2026-11-19T09:05:30+11:00", "text": "warning: the tool call timed out", "voice": "plain"}}
+{"type": "history", "entry": {"kind": "notice", "seq": 17, "at": "2026-11-19T09:06:00+11:00", "text": "error: the harness refused the call", "voice": "plain"}}
+{"type": "history-done", "omitted": 12}
+{"type": "notice", "text": "Restarted MICA (resumed conversation 2026-11-19-134500+1100)", "voice": "harness", "blank_after": false}
+{"type": "notice", "text": "Rate limit reached; retrying in 5 s", "voice": "plain", "blank_after": false, "severity": "warning"}
+{"type": "notice", "text": "The provider returned an error: overloaded", "voice": "plain", "blank_after": false, "severity": "error"}
+{"type": "conversation-divider", "id": "2026-11-19-140000+1100", "fresh": true}

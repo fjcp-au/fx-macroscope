@@ -1,0 +1,18 @@
+{
+  "cursors": [
+    {"section": 1, "x": 320, "y": 35, "cursor": "pointingHand", "what": "a tool call (read-file), its middle"},
+    {"section": 1, "x": 4, "y": 35, "cursor": "pointingHand", "what": "a tool call, the column's left padding"},
+    {"section": 1, "x": 636, "y": 35, "cursor": "pointingHand", "what": "a tool call, the column's right padding"},
+    {"section": 1, "x": 320, "y": 58, "cursor": "pointingHand", "what": "the 8-pt gap between the first two cells"},
+    {"section": 1, "x": 200, "y": 404, "cursor": "pointingHand", "what": "the agent's text, on its words"},
+    {"section": 1, "x": 320, "y": 459, "cursor": "pointingHand", "what": "a note"},
+    {"section": 1, "x": 320, "y": 603, "cursor": "pointingHand", "what": "Alex's bubble"},
+    {"section": 5, "x": 320, "y": 35, "cursor": "pointingHand", "what": "Alex's bubble"},
+    {"section": 5, "x": 320, "y": 81, "cursor": "pointingHand", "what": "the agent's first text, which has no click target today"},
+    {"section": 5, "x": 320, "y": 173, "cursor": "pointingHand", "what": "the approved call"},
+    {"section": 5, "x": 320, "y": 219, "cursor": "pointingHand", "what": "the denied call"},
+    {"section": 5, "x": 320, "y": 242, "cursor": "pointingHand", "what": "the gap under the denied call"},
+    {"section": 2, "x": 900, "y": 500, "cursor": "iBeam", "what": "a field in the panel (design A: the I-beam over selectable field text)"},
+    {"section": 4, "x": 740, "y": 130, "cursor": "arrow", "what": "the message's prose in the panel, under the 29-pt column header (design A: the arrow elsewhere)"}
+  ]
+}

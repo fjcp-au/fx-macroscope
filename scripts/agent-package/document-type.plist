@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- An agent's package as a document FXMacroscope owns: a double-click opens it.
+     Added to CFBundleDocumentTypes by scripts/merge-agent-package. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleTypeName</key>
+	<string>Agent</string>
+	<key>CFBundleTypeRole</key>
+	<string>Viewer</string>
+	<key>CFBundleTypeIconFile</key>
+	<string>AgentDocument</string>
+	<key>LSHandlerRank</key>
+	<string>Owner</string>
+	<key>LSTypeIsPackage</key>
+	<true/>
+	<key>LSItemContentTypes</key>
+	<array>
+		<string>au.fjcp.fx-agent</string>
+	</array>
+</dict>
+</plist>

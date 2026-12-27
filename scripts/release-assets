@@ -1,0 +1,61 @@
+#!/bin/bash
+# Builds a release's assets for the publish-release tool, in tmp/release/<version>/
+# (fx-agents-arch's docs/binary-distribution-design.md):
+# - FXMacroscope-<version>.zip: the app as make-app built it (and as install-app
+#   installs it), zipped with `ditto -c -k --keepParent` so FXMacroscope.app is at the
+#   zip's top level
+# - fx-macroscope-cli-<version>.tar.gz: the `macs` command alone at its top level, as
+#   tagged (v<version>'s scripts/macs, which finds the app at run time); the installer
+#   puts it in ~/.local/bin/ with mode 755
+#
+# Usage: scripts/release-assets            (the version in scripts/app-version)
+# Run after the release build (the make-app tool, release) and before publish-release.
+# Refuses a bundle whose version isn't exactly the release's (a +dev build), and one
+# whose signature doesn't verify once unzipped. Removes the bundle once it is zipped. Extended attributes are left out:
+# the only ones are com.apple.provenance, which would land as ._* AppleDouble entries.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version=$(tr -d '[:space:]' < scripts/app-version)
+app=tmp/FXMacroscope.app
+out=tmp/release/$version
+zip=$out/FXMacroscope-$version.zip
+cli=$out/fx-macroscope-cli-$version.tar.gz
+
+[[ -d $app ]] || { echo "no $app: build it first (make-app, release)" >&2; exit 1; }
+built=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+[[ $built == "$version" ]] || {
+  echo "$app is $built, not $version: build the release from its tagged commit" >&2
+  exit 1
+}
+
+rm -rf "$out"
+mkdir -p "$out"
+ditto -c -k --norsrc --noextattr --noacl --keepParent "$app" "$zip"
+
+if unzip -l "$zip" | grep -qE '__MACOSX|/\._'; then
+  echo "$zip holds AppleDouble entries" >&2
+  exit 1
+fi
+check=$(mktemp -d "${TMPDIR:-/tmp}/release-check.XXXXXX")
+trap 'rm -rf "$check"' EXIT
+unzip -q "$zip" -d "$check"
+codesign --verify --deep --strict "$check/FXMacroscope.app"
+
+mkdir "$check/cli"
+git show "v$version:scripts/macs" > "$check/cli/macs" || {
+  echo "no tag v$version: tag and push the release first" >&2
+  exit 1
+}
+chmod 755 "$check/cli/macs"
+COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$cli" -C "$check/cli" macs
+listed=$(tar -tzf "$cli")
+[[ $listed == macs ]] || { echo "$cli holds more than macs: $listed" >&2; exit 1; }
+
+# The bundle is in the zip now: no copy under the installed app's identifier stays in tmp/,
+# where Launch Services finds it and may start it for a notification click (21 Nov).
+rm -rf "$app"
+
+echo "built $zip"
+echo "built $cli"
+echo "removed $app (it is in the zip)"

@@ -1,0 +1,20 @@
+format  = "fx-microspace-config"
+version = 2
+
+[toolbox]
+rules = [
+    # Allow read-write access to the parts of the microspace that are safe for the AI to write
+    # (the shipped rules give .gitignore, docs/, README.md and tmp/, and deny the rest of $/)
+    { action = "allow", op = "files-*",     path = "$/.swiftpm/"        },
+    { action = "allow", op = "files-*",     path = "$/Package.resolved" },
+    { action = "allow", op = "files-*",     path = "$/Package.swift"    },
+    { action = "allow", op = "files-*",     path = "$/scripts/"         },
+    { action = "allow", op = "files-*",     path = "$/Sources/"         },
+    { action = "allow", op = "files-*",     path = "$/Tests/"           },
+
+]
+
+[mail]
+# This microspace's mail, in .microspace/mail/: set up by `fx-macromail init` or `migrate`, and read by the mover at each start and restart.
+# The address other microspaces send to: lowercase letters and digits only.
+address = "macs"

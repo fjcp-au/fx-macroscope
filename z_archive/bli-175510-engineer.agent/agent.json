@@ -1,0 +1,9 @@
+{
+  "format": "fx-agent",
+  "version": 1,
+  "stamp": "2026-12-17-221821+0800",
+  "name": "bli-175510-engineer",
+  "role": "coding",
+  "starter": "macs/queue-tool",
+  "started": "2026-12-17T22:18:21+08:00"
+}

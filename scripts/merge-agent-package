@@ -1,0 +1,24 @@
+#!/bin/zsh
+# Declare the agent package type (`au.fjcp.fx-agent`, a `.agent` folder that is a
+# package) in a built bundle, with FXMacroscope as its owner and its document icon
+# (scripts/agent-package/: type.plist, document-type.plist, AgentDocument.icns made
+# from AgentDocument.svg). A build step, like merge-services, because the sandbox
+# can't write Support/; the entries could move there.
+# Usage: scripts/merge-agent-package <bundle>.app
+set -euo pipefail
+
+cd "${0:A:h}/.."
+bundle="${1:?usage: $0 <bundle>.app}"
+plist="$bundle/Contents/Info.plist"
+buddy=/usr/libexec/PlistBuddy
+
+$buddy -c "Delete :UTExportedTypeDeclarations" "$plist" >/dev/null 2>&1 || true
+$buddy -c "Add :UTExportedTypeDeclarations array" \
+  -c "Add :UTExportedTypeDeclarations:0 dict" \
+  -c "Merge scripts/agent-package/type.plist :UTExportedTypeDeclarations:0" "$plist"
+
+# Appended after the bundle's own document types (the Folder viewer).
+plutil -insert CFBundleDocumentTypes \
+  -json "$(plutil -convert json -o - scripts/agent-package/document-type.plist)" -append "$plist"
+
+cp scripts/agent-package/AgentDocument.icns "$bundle/Contents/Resources/"

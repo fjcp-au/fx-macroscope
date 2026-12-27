@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Merge the app's Services (scripts/info-services.plist: Finder's right-click "Open in
+# FXMacroscope") into a built bundle's Info.plist. A build step, like stamp-version,
+# because the sandbox can't write Support/Info.plist; the entry could move there.
+# Usage: scripts/merge-services <Info.plist>
+set -euo pipefail
+
+cd "${0:A:h}/.."
+target="${1:?usage: $0 <Info.plist>}"
+/usr/libexec/PlistBuddy -c "Delete :NSServices" "$target" >/dev/null 2>&1 || true
+/usr/libexec/PlistBuddy -c "Merge scripts/info-services.plist" "$target"

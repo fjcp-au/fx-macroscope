@@ -1,0 +1,24 @@
+/tmp/*
+!/tmp/.gitkeep
+
+# the other engineers' git worktrees (wt-macs-1)
+/worktrees/
+*.tmp
+
+__pycache__/
+
+# Swift / SPM
+.build/
+.swiftpm/
+
+.DS_Store
+**/*.agent/conversation/
+**/*.agent/shells.json*
+**/*.agent/stopped.json*
+**/*.agent/reminders.json*
+
+# agent mail stays on disk, never in git (125947)
+.microspace/mail/
+
+# agent packages stay on disk, untracked (094501)
+/agents/

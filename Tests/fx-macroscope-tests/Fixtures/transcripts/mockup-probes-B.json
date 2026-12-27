@@ -1,0 +1,12 @@
+{
+  "colours": [
+    {"section": 1, "x": 320, "y": 58, "hex": "#1E1E1E", "what": "the column's background, in the 8-pt gap between the first two cells (S1.3, S1.14)"},
+    {"section": 1, "x": 8, "y": 35, "hex": "#1E1E1E", "what": "the column's left padding (S1.3)"},
+    {"section": 1, "x": 60, "y": 652, "hex": "#183D62", "what": "Alex's bubble, under its last line, away from the text (S1.25)"}
+  ],
+  "frames": [
+    {"section": 1, "entry": "TranscriptRowModel", "part": "cell", "x": 16, "y": 16, "width": 608, "height": 38, "what": "the first cell, one line (S1.13)"},
+    {"section": 5, "entry": "macmon pipe", "part": "cell", "x": 16, "y": 310, "width": 608, "height": 76, "what": "the waiting call's two commands, 38 each (S5.13)"}
+  ],
+  "cursors": []
+}

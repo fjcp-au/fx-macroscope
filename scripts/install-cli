@@ -1,0 +1,39 @@
+#!/bin/zsh
+# Installs the macs CLI shim into a PATH directory.
+#
+#   scripts/install-cli [bin-dir]     (default: ~/.local/bin)
+#
+# Copies scripts/macs as it is (it finds the app at run time: $FX_MACROSCOPE_APP, else
+# ~/Applications/FXMacroscope.app, the same copy the GitHub release publishes) and checks
+# the directory is on PATH.
+set -euo pipefail
+
+cd "${0:A:h}/.."
+bin_dir="${1:-$HOME/.local/bin}"
+app="$HOME/Applications/FXMacroscope.app"
+
+[[ -d "$app" ]] || {
+  echo "install-cli: $app not found; install the app first (scripts/make-app release, then ditto)." >&2
+  exit 1
+}
+
+# Through v1.6.4 the bundle was FXMacroAgent.app; a leftover copy also claims the
+# fx-macro-agent:// scheme, so LaunchServices may hand macs URLs to the old app.
+old="$HOME/Applications/FXMacroAgent.app"
+if [[ -d "$old" ]]; then
+  echo "install-cli: warning: the old $old is still installed; delete it so macs reaches the new app." >&2
+fi
+
+mkdir -p "$bin_dir"
+cp scripts/macs "$bin_dir/macs"
+chmod +x "$bin_dir/macs"
+# The pre-rename shim (through v1.6.4) would still point at the old app; drop it.
+[[ -e "$bin_dir/maca" ]] && rm "$bin_dir/maca" && echo "install-cli: removed the old $bin_dir/maca shim"
+
+if (( ! ${path[(Ie)$bin_dir]} )); then
+  echo "install-cli: installed $bin_dir/macs, but $bin_dir is not on your PATH." >&2
+  echo "  Add 'export PATH=\"$bin_dir:\$PATH\"' to your ~/.zshrc." >&2
+  exit 2
+fi
+
+echo "installed $bin_dir/macs (app: $app)"

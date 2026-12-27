@@ -1,0 +1,9 @@
+{
+  "colours": [
+    {"section": 1, "x": 610, "y": 426, "hex": "#2C2C2E", "what": "the agent's text cell's fill, under its last line, right of the text (S1.21)"}
+  ],
+  "frames": [
+    {"section": 1, "entry": "I've made the transcript mockup", "part": "cell", "x": 16, "y": 376, "width": 608, "height": 56, "what": "the agent's two-line text cell: 23 to the first baseline, 18 a line, 15 under the last (S1.21); the mockup draws it at 356 inside a translate(0, 20), so 376"}
+  ],
+  "cursors": []
+}

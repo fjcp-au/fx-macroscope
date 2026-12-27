@@ -1,0 +1,44 @@
+# Testing and building on GitHub
+
+- **Covers:** `.github/workflows/ci.yml`, signing, and what stays off the runner
+- **Leaves to others:** the route to a public repo and `ci-run` (arch's 132229); the design is arch's 094501
+
+
+## The workflow
+
+- **Started by hand only** (`workflow_dispatch`), never on a push; label `xcode-27`, `DEVELOPER_DIR` pinned
+- **Input `suite`:** `check` (the default) or `release`
+- **`check`:** the inside suite, then ssh to localhost on, the outside suite (`FX_MACROSCOPE_OUTSIDE_TESTS=1`, `FX_MACROSCOPE_REQUIRE_SSH=1`), then `scripts/make-app debug`; the app goes up as a `ditto` zip, kept 7 days
+- **`release`:** on a tag `v*` only (a release run on another ref fails); the one job that names `environment: signing`; `scripts/make-app release`, zipped the same way
+- **The zip:** an artifact loses the executable bit, so the app is zipped with `ditto -c -k --keepParent`
+
+
+## Left off the runner
+
+- **`FX_MACROSCOPE_FRONT_TESTS`:** run by hand at a release
+- **`FX_MACROSCOPE_E2E`:** needs the real MICA
+- **A test the runner can't pass:** list it here, and run it on the Mac only
+
+
+## Signing
+
+- **Identity:** a self-signed `FXMacroscope` certificate, no person's name, no Developer ID
+- **`scripts/sign-app`:** the one signing step, used by `scripts/make-app`; ad hoc when the identity is missing or can't sign; verifies with `codesign --verify --deep --strict`
+- **`scripts/make-signing-cert`:** makes the certificate once, imports it into the login keychain, sets `SIGNING_CERTIFICATE_P12` and `SIGNING_CERTIFICATE_PASSWORD` in the `signing` environment, then deletes the `.p12`; it raises a Keychain prompt, so run it only on the human's "ready"
+- **Order of identities:** `FXMacroscope`, then the owner's Apple Development identity, then ad hoc; the Apple Development step is macs-1's stopgap, and macs-2 removes it
+- **The release job refuses ad hoc:** `SIGN_APP_REQUIRE_IDENTITY=1` makes `sign-app` fail, and a step checks `Authority=FXMacroscope`
+- **The `signing` environment** is made by `make-signing-cert` if missing, before it touches the keychain
+- **On the runner:** `.github/actions/import-signing-certificate/` imports it into a temporary keychain; the `release` job deletes the keychain at the end, even after a failure
+- **The `signing` environment:** deployment branches `main` and tags `v*`; `check` sees no secret
+
+
+## Copies kept for the runner
+
+- **`Tests/fx-macroscope-tests/Fixtures/stand-in-mica.py`:** a copy of fx-scopekit's, since the runner has no sibling checkout
+- **`scripts/tests/test_fixture_copies.py`:** fails when it drifts; skips where fx-scopekit is absent
+
+
+## Build numbers
+
+- **`scripts/build-base`:** a whole number added to the commit count by `scripts/stamp-version`
+- **At the switch to a fresh history:** it is set to the old repo's commit count, so build numbers keep rising

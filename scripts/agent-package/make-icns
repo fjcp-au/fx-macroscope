@@ -1,0 +1,59 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""
+Make AgentDocument.icns from AgentDocument.svg, an agent package's Finder icon (141431).
+Draws each size with rsvg-convert and packs the PNGs into the icns itself, since iconutil
+fails inside the sandbox ("Invalid Iconset", docs/hard-won-knowledge.md).
+"""
+
+import struct
+import subprocess
+import tempfile
+
+from pathlib import Path
+
+type Pixels  = int
+type IconTag = bytes
+
+HERE = Path(__file__).resolve().parent
+
+# The icns entry for each PNG size, in iconutil's order (as the old AgentDocument.icns had).
+ENTRIES: list[tuple[IconTag, Pixels]] = [
+    (b"icp4", 16),
+    (b"ic11", 32),
+    (b"icp5", 32),
+    (b"ic12", 64),
+    (b"ic07", 128),
+    (b"ic13", 256),
+    (b"ic08", 256),
+    (b"ic14", 512),
+    (b"ic09", 512),
+    (b"ic10", 1024),
+]
+
+
+def main() -> None:
+    svg = HERE / "AgentDocument.svg"
+    with tempfile.TemporaryDirectory() as scratch:
+        pngs = {size: render(svg, size, Path(scratch)) for size in {size for _, size in ENTRIES}}
+    body = b"".join(entry(tag, pngs[size]) for tag, size in ENTRIES)
+    (HERE / "AgentDocument.icns").write_bytes(b"icns" + struct.pack(">I", 8 + len(body)) + body)
+
+
+def render(svg: Path, size: Pixels, scratch: Path) -> bytes:
+    png = scratch / f"{size}.png"
+    subprocess.run(
+        ["rsvg-convert", "-w", str(size), "-h", str(size), str(svg), "-o", str(png)], check=True
+    )
+    return png.read_bytes()
+
+
+def entry(tag: IconTag, png: bytes) -> bytes:
+    return tag + struct.pack(">I", 8 + len(png)) + png
+
+
+if __name__ == "__main__":
+    main()

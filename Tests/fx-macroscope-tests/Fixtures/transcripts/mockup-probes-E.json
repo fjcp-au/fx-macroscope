@@ -1,0 +1,13 @@
+{
+  "colours": [
+    {"section": 5, "x": 544, "y": 640, "hex": "#0A84FF", "what": "the Approve button's fill, left of its title (E, svg:801)"},
+    {"section": 5, "x": 295, "y": 640, "hex": "#48484A", "what": "the Deny button's fill, left of its title (E, svg:797)"},
+    {"section": 5, "x": 367, "y": 640, "hex": "#48484A", "what": "the Approve for 5 Minutes button's fill, left of its title (E, svg:799)"},
+    {"section": 5, "x": 612, "y": 470, "hex": "#18191C", "what": "the first command field's fill, right of its text (E, svg:786)"},
+    {"section": 5, "x": 612, "y": 600, "hex": "#18191C", "what": "the comment field's fill, right of its placeholder (E, svg:794)"},
+    {"section": 5, "x": 16, "y": 483, "hex": "#343537", "what": "the first command field's outline, its left edge (E, svg:786)"},
+    {"section": 5, "x": 16.75, "y": 425, "hex": "#A0A0A0", "what": "the heading's tool icon, its left stroke (E, svg:781)"}
+  ],
+  "frames": [],
+  "cursors": []
+}

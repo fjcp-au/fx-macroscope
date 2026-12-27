@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Check that a built bundle declares the agent package type (item 141431): its Info.plist
+# exports `au.fjcp.fx-agent` with the icon `AgentDocument`, claims it as a document type,
+# and Resources/ holds AgentDocument.icns. make-app runs it after merge-agent-package;
+# exits non-zero, naming what is missing.
+# Usage: scripts/check-agent-package <bundle>.app
+set -euo pipefail
+
+bundle="${1:?usage: $0 <bundle>.app}"
+plist="$bundle/Contents/Info.plist"
+fail=0
+
+# The matches below rely on `plutil -extract ... json` writing compact JSON, with no
+# space after a colon; if it ever pretty-prints, they must change with it.
+exported=$(plutil -extract UTExportedTypeDeclarations json -o - "$plist" 2>/dev/null || echo '[]')
+if [[ "$exported" != *'"UTTypeIdentifier":"au.fjcp.fx-agent"'* ]]; then
+  print -u2 "check-agent-package: $plist exports no au.fjcp.fx-agent"
+  fail=1
+elif [[ "$exported" != *'"UTTypeIconFile":"AgentDocument"'* ]]; then
+  print -u2 "check-agent-package: au.fjcp.fx-agent has no AgentDocument icon"
+  fail=1
+fi
+
+documents=$(plutil -extract CFBundleDocumentTypes json -o - "$plist" 2>/dev/null || echo '[]')
+if [[ "$documents" != *'"au.fjcp.fx-agent"'* ]]; then
+  print -u2 "check-agent-package: no document type claims au.fjcp.fx-agent"
+  fail=1
+fi
+
+if [[ ! -s "$bundle/Contents/Resources/AgentDocument.icns" ]]; then
+  print -u2 "check-agent-package: $bundle/Contents/Resources/AgentDocument.icns is missing"
+  fail=1
+fi
+
+exit $fail

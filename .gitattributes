@@ -1,0 +1,2 @@
+# The feedback log only grows: a merge or rebase keeps both sides' new lines (item 112942).
+docs/feedback-log.md merge=union

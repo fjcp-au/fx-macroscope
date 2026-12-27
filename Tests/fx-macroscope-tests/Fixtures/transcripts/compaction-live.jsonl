@@ -1,0 +1,4 @@
+{"type":"answer","text":"The build is clean and the full suite passes. Next, the docs."}
+{"type":"tool-banner","name":"READ FILE","args":"docs/functional-design.md","attention":"plain","tool":"read-file","arguments":{"path":"docs/functional-design.md"}}
+{"type":"notice","text":"[compacted: 266842 → 5623 tokens]","voice":"harness","blank_after":false}
+{"type":"answer","text":"Picking up where the summary leaves off: the functional design's replay section is next."}

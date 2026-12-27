@@ -1,0 +1,402 @@
+# Windows and menus
+
+The window itself: its colour, title, the menus and the Dock menu, and what the Mac remembers. A macrospace in several windows is in [Several windows on one macrospace](several-windows.md).
+
+Part of MACS's [functional design](../functional-design.md) and [technical design](../technical-design.md).
+
+
+## What it does
+
+- **Window colour** (arch backlog `20261124012902`, Mac only): a colour per macrospace, to tell the windows apart. It is set only in the macrospace config, `color` in `[macroscope]` (American spelling: config is code), in any of its files (`.macrospace/config.toml` to commit it, `config.local.toml` for this Mac, the narrower winning); there is no picker. The value is a palette name, `none`, `#RRGGBB` or `#RRGGBBAA` (used as given, its alpha too). **The palette** (v1.197.0, item `20261124133722`) is chosen to stay apart for a red-green colour-blind eye (deuteranopia and protanopia) as well as normal vision, in light and dark mode, by lightness and the blue-yellow axis rather than red against green: its core set is `navy`, `steel`, `violet`, `vermilion`, `yellow`, `stone` and `ink`, every pair clearly apart and each clearly apart from no colour; use those first. The extras `magenta` and `cream` are safe beside the core set except beside their near neighbour (magenta not with stone, cream not with yellow). Each palette name has its own band colour for light mode and for dark. The older names `red`, `orange`, `green`, `mint`, `teal`, `cyan`, `blue`, `indigo`, `purple`, `pink`, `brown` (Apple's system colours, which follow light and dark mode) still work, but are not colour-blind-safe; `yellow` is now the palette's yellow, which looks much the same. Unset or `none` is the window as before. A bad value doesn't stop the macrospace opening: it logs a warning naming the key (subsystem `au.fjcp.fx-macroscope`, category `window-color`) and shows no colour. **Where it shows:** since 1 Dec (item `20261201002827`) it fills the Favourites column (column 0), top to bottom, up past the title bar: the one place the colour fills. The column's rows switch to light or dark text, whichever reads better on it, and its symbols take the words' colour. The title bar is the system's again: the title-bar band (30 Nov to 1 Dec, item `20261129232156`) is gone. The macrospace's icon at the top of the navigation column is in the same colour. The fill is a palette name's own band colour for the mode; an older name or a `#hex` colour tinted at 55% over the window background in light mode and 60% in dark (30% and 35% before v1.197.0, too faint to tell apart); while the window is inactive, 60% of the way from the window background to the active band, so background windows stay told apart; the title text is unchanged and stays the label colour. The nearest coloured-circle emoji sits before each recent agent's title in the Dock menu (the Dock draws no image there, since v1.195.3). Nowhere else: the rest of the navigation column, the transcript, composer and columns keep their colours. The no-macrospace window, and a remote macrospace's, have none. **When it's read:** only when the macrospace opens; macs doesn't watch the config, so a change to `color` shows when the macrospace next opens (on relaunch, or on closing and reopening it), never live.
+- **Agent colour** (backlog `20261207073538`, Mac): each agent has its own light background tint behind its transcript and composer, and a thin colour bar on its sidebar row, so the human doesn't write to the wrong agent. It is separate from the window colour, which stays as above.
+  - **Which colour:** a fixed hash (FNV-1a) of the agent's start stamp over the seven core palette names, so a rename never changes it and a restart keeps it. No stamp, no colour.
+  - **A pin overrides it:** `[macroscope.agent-colors]` in the macrospace config, start stamp to palette name (the core names, plus `magenta` and `cream`), the narrower file winning key by key. A bad pin is ignored, with one logged warning (category `window-color`).
+  - **`none` is a colour** (144913): a pin of `none` gives that agent no tint and no swatch.
+  - **A default:** `[macroscope] agent-color-default = "none"` or `"auto"` (the hash, and the default when unset) sets what an unpinned agent gets; a pin beats it; a bad value is a warning and `auto`.
+  - **Accessibility:** with Reduce Transparency or Increase Contrast the pane keeps its plain background.
+  - **When it's read:** the pins when the macrospace opens.
+- **The menus** (v1.171.0, the human, 22 Nov, backlog `20261122050650`, with Remote `20261122050355`): the menu bar is app, File, Edit, View, Go (macs-3, 29 Nov), Agent, Window, Help.
+  - **The tour fixes** (30 Nov, backlog `012842`, item `100021`): the Provider and Claude Account menus left the bar, and so did the app menu's Location item and Open Remote Macrospace…; File, Edit, View and Go were reordered and renamed as below.
+  - **App menu:** About, then Settings… (⌘,), then Services, Hide and Quit.
+    - **Quit and Restart FXMacroscope** first have the agents compact, behind a sheet "Compacting N of M agents before quitting" with a Quit Now button (item 133819); see [session lifecycle](session-lifecycle.md).
+  - **File** (the macrospace and its files), in the menus redesign's groups (item 153440, macs-4; fx-agents-arch's `docs/2026-12-06-menus-redesign-design.md`), with Finder's keys (item 073438):
+    - New Macrospace… (⌘N), New Microspace… (⇧⌘N), New Window (⌃⌘N), New Folder, New Text File (in the selected row's folder, else the macrospace's root), New Scratch Note (⇧⌥⌘N).
+    - Open Macrospace or Microspace… (⌘O), then the selected rows' open items:
+      - Open in Navigation Panel (⌘↓): one folder or microspace becomes the list's root, as its double-click does; a link to one too, as Finder's ⌘↓ on an alias; greyed for anything else (its tooltip says what it is for), and for several rows ("Select one row").
+      - Open in Content Panel (macs-7) replaces Open in Content Column and Open in New Column:
+        - An agent, an open file or a file that opens gets a new column at the far right of the strip (macs-25).
+        - A shell goes to a slot; the slot already holding it comes forward.
+        - An item this window's strip already shows comes forward instead, a file's viewer included.
+        - Several rows: a column each, top to bottom; greyed when any of them can't open there (folders, microspaces), with a note saying so.
+        - Code: `openSelectionInContentPanel` and `openInContentPanel(_:)` in `AppModel+MenuBarHomes.swift`; the rows' own item (`.openInSideColumn`) runs the same.
+      - Open Panel in New Window (102328): the window's content panel in a new window; greyed with nothing shown. Its bullet is below. Then Open With ▸.
+      - Open With ▸ (macs-6) replaces Open with Default App, here and in every row's, link's, favourite's and viewer header's menu, and on a too-large file's notice in a viewer (macs-23):
+        - The apps that open the selected items, asked of the Mac as the menu opens: the default first, marked "(default)", then the rest by name, each app once.
+        - Several items: the apps that open every one; the default only when they share it.
+        - A divider, then Other…: an open panel in Applications.
+        - The item itself performs the default app's open, for `/file-open-with`; greyed as Open with Default App was.
+        - Only as a menu opens: the File submenu's own delegate (`OpenWithMenuFiller`) tells AppKit's ⌘-key search it holds no keys, so a key press never fills it; the SwiftUI menus make their groups in a view's body (`RevealItems`, `LinkPlanItems`), never at each redraw.
+        - A row with nothing on this Mac to open (a remote microspace's) has no Open With ▸.
+        - Code: `AppModel+OpenWith.swift` (`OpenWithApps`, the Mac's answers, replaced in tests); a plan entry's `.submenu` run draws as a submenu in every menu.
+      - A double-click on an agent or a file opens it in a new window (macs-24).
+      - Close Column (macs-8, `AppModel+CloseColumn.swift`), Close Macrospace (⌘W, Close Window in Settings).
+        - Its title follows the content panel's mode: Close Tab in Tabs, else Close Column.
+        - In Tabs it closes the front tab, a column of the item's row; the conversation's tab, a pinned column's and a file's View and Edit tabs never close.
+        - A tab closed in front gives the front to the tab on its left, or the first tab when it was first (`closeRowColumn`, through `ItemRow.close(at:)`).
+        - Another item's column closed through the strip moves the front left too: to the nearest column on its left that the row keeps, else the conversation (`writeStripToRow`).
+        - Otherwise it closes the window's active column: the column last clicked in, opened or brought forward (`MacroWindow.activeColumn`).
+        - A click in the navigation or the side panel's own view makes none active, so it greys, with a tooltip saying why.
+        - A selected row whose item has a column scrolls that column into view, but doesn't make it active (`MacroWindow.bringColumnForward(_:)` is for opens alone).
+        - Every column of the row but the conversation and a pinned one can close, however it got there.
+        - A shell's column closes the shell too, asking first while a command runs; the agent's first shell only leaves the row (`closeRowColumn`).
+        - Clicks are seen by `Views/ActiveColumnMarker.swift`: a background marker on each of the row's columns but the conversation, and one window-wide monitor that passes every click on.
+        - A click in a marker makes its column the active one (`AppModel.activateRowColumn`, `.row(item, content)`).
+    - Refresh Macrospace (⌘R).
+    - Share Macrospace… (⌥⌘P).
+    - The item: Show in Finder, Show Original (a link's row: selects what it points to; greyed, with the reason, when the original isn't in this macrospace), Rename… (a plain file or folder, or a folder agent), Duplicate (⌘D; a plain file or folder, or a folder agent's package, which the harness makes a new agent).
+    - **Move to Bin with agents selected** bins the agents, asking first (`menuBarBinAction`: `.delete` when no selected row has a file or folder to bin); a selection that neither action takes is greyed.
+    - Add to Favourites (Remove from Favourites when it is one); no key (the human, 2 Dec: the Finder's ⌃⌘T is left unused).
+    - Move to Bin (⌘⌫), Archive (one agent's row, wherever its right-click has Archive: a folder agent's, a file's agent's, a closed file's agent's; greyed with its reason), Remove from Window (greyed outside an anonymous window, never hidden; its tooltip says why).
+    - Open in Viewer and Edit left the File menu (macs-4); the View menu's Viewer and Editor take their place (macs-10).
+    - Quick Look is gone completely (macs-5): the File item (⌘Y), the list's Space and the right-click's item.
+    - **The list's keys pass by unless the list has the focus:** ⌘↓, ⌘D and ⌘⌫ disable their items for that key press when the focus is elsewhere, so an editor or the rename field still gets them. A click, or the menu opened from the keyboard, is not that key press.
+    - Open in Content Panel was Open in New Column (macs-7), and Open in Side Column before tour finding 95 (item 135231).
+    - **Greyed items say why** in their tooltip: what the row can't do, or "Select one row" while several are selected.
+  - **The new-space dialogs:** New Macrospace… says "Choose or make a folder: it becomes a macrospace and opens."; New Microspace… says "Choose or make a folder in the NAME macrospace: it becomes a microspace."; the open panel is titled "Open Macrospace or Microspace".
+  - **Edit:** Undo, Redo; Cut, Copy (⌘C), with Copy Whole Transcript (⌥⌘C) as its ⌥ alternate, Paste, Select All (Copy on a selected shell row copies its command, macs-14); Indent, Outdent; Make Upper Case (⇧⌘U), Make Lower Case (⌘L), in a group of their own (Capitalize is gone).
+    - No Start Dictation, Emoji & Symbols or AutoFill (finding 29): the defaults keys `NSDisabledDictationMenuItem` and `NSDisabledCharacterPaletteMenuItem`, registered (never written to the user's preferences), stop the first two; `EditMenuTrimmer`, the Edit menu's delegate, takes AutoFill out as the menu opens.
+  - **One Open…:** Open for Editing… is gone. In a window whose harness starts viewers or editors, the column takes files too, and its "Open in: Viewer / Editor" popup (live only while a file is chosen, and remembered) says which; a file that can't open in the chosen kind opens in the other, and a folder opens as a folder whatever it says.
+  - **Agent** (it replaced Tools; laid out in the human's order by fx-agents-arch's `docs/2026-12-06-menus-redesign-design.md`, macs-14): its lines, a divider between each (`AgentMenuOwner.lines`):
+    - New Agent (⌘T), New Scratch Agent (⌥⌘N), New Shell, with New Unsandboxed Shell as its ⌥ alternate
+    - Start, Restart, Sleep, Wake, Stop the Turn, Stop After This Turn, Carry On, Stop Now
+    - Sleep Idle Agents
+    - ✓ Keep Awake, ✓ Receive Mail
+    - Attach to File…, Attach Agent ▸, Detach from File
+    - **Gone from the menu bar** (macs-14): Rename Agent… (File › Rename… does it), Move Agent to Bin… (File › Move to Bin), Archive Agent (File › Archive), Use Emergency Provider (the slash commands cover it), Move to New Window and Make a New Agent from This Copy.
+    - **A copy's pane** has no button: it says "This agent is a copy of another and won’t start. Ask an agent to give it a new id." (`AppModel.copyNote`), as does the alert when one is started.
+    - **New Agent on the selection** (macs-14): on a selected microspace row it starts an agent there; on a folder row, an agent with that folder as its home folder; otherwise in the current microspace.
+      - Several selected microspaces get one each, as the several-row New Agent.
+      - Several rows that aren't all microspaces grey it, with the note: several agents too.
+      - A remote microspace's folder row greys it: the folder isn't on this Mac.
+    - **Attach Agent ▸** (was Adopt into Agent ▸ until macs-15): live only while a file row is selected, greyed (never hidden) otherwise; it lists the running agents of the file's microspace, and the one chosen becomes the file's agent; with none, one greyed line says so.
+    - **What the agent is doing:** Start and Restart (both ⇧⌘R; only one is ever enabled, and a hidden item ahead of them takes the key and fires that one, since AppKit gives a key to the first item that has it, greyed or not), Sleep, Wake, Stop the Turn (⌘.), Stop After This Turn, Carry On, Stop Now (⌥⌘.; ⇧⌘. until 034812, macs-2, which gave ⇧⌘. to Show Hidden Files). See [session lifecycle](session-lifecycle.md).
+    - **Stop the Turn** (⌘., 034812, macs-2): the transcript's ⌘., in a menu so the key can be found.
+      - It acts on the agent in the key window's transcript: the shown agent, else the selected file's agent. The key window is `WindowManager.currentKeyWindow`, which tests stand in for (021401).
+      - Titled Deny while an approval waits: it denies with the card's comment, or picks a choice gate's cancel choice.
+      - Otherwise it stops the turn, or a running `$` line.
+      - Greyed with nothing to stop, at a question, and when the key window is no macrospace's (Settings, a sheet). Greyed, it still takes ⌘. at the menu bar, as AppKit does for any greyed item, and nothing runs.
+      - The menu bar sees a key before the window, so this item, not the transcript's buttons, answers ⌘. in the app (`ProtocolPane.stopTheTurn`).
+    - **No item changes its name,** except Stop the Turn, which says Deny at an approval, as 034812's design asks: each other pair is two fixed items, the one that doesn't apply greyed with a note as its tooltip.
+    - **Start on a held agent:** for an agent the Resumer's queue holds for a usage limit, Start starts it now (Try Now is gone).
+    - **Its settings, as ticks:** Keep Awake, Receive Mail (Use Emergency Provider left the rows in macs-15; the slash commands cover it).
+    - **Keep Awake:** on while the agent stays awake; choosing it flips `/stay-awake-on` and `/stay-awake-off`; greyed until its MICA offers it; hidden for a file's agent.
+    - **Receive Mail** (the human, 30 Nov; Receive Microspace Mail until macs-14): live on every agent of a microspace with mail, whatever its mark.
+      - **A tick:** the recipient set by hand (nominated). Choosing it releases the nomination (`fx-macromail recipient --release`), as Stop Now does. It stays the recipient by default, with the dash.
+      - **A dash** (a mixed state): the recipient only by default (followed). Choosing it sets it by hand (`recipient --set`), with the tick.
+      - **No mark:** any other agent. Choosing it sets it by hand.
+    - **Its file:** Attach to File… (was Turn into File Agent…), Detach from File (Detach until macs-14; greyed on a folder agent, and before a harness that offers `attach-agent`).
+    - **Sleep Idle Agents** (Put Idle Agents to Sleep until macs-14): a line of its own, since it acts on every idle agent, not the open one.
+    - **The items act on** the selected row's agent.
+    - **A shell:** Stop Now stops it, and New Shell works as on an agent; Start and Restart still apply; the rest are greyed ("Not for a shell").
+    - **Several rows selected:** they act on every selected row (see "The menu bar acts on the selected rows" below).
+    - **One set of titles:** a row's menu uses the same words (`AppModel.title(of:)`).
+    - **Resume After Relaunch** is gone since macs-5, 27 Nov: the human sets `resume` by asking an agent.
+  - **Renaming an agent** (23 Nov, v1.184.0; fx-agents-arch's `docs/plans/2026-11-22-rename-agent-design.md`; Rename Agent… until macs-15, now the row's Rename… and File › Rename…): for a folder agent's row, live or inactive, where the window's harness offers `rename-conversation`; otherwise the row's menu hides it, and File › Rename… is greyed, with "Renaming an agent needs the harness's support" as its tooltip (a file's agent: "A file's agent is named by its file"; an agent active in another app: "Active in another app"). Since macs-38 (101959) it renames the row in place, as for a file: Return on the row, the row's Rename… and File › Rename… all start the list's inline field, holding the slug; a row in a collapsed folder is shown first, so its field opens. Return commits and Escape cancels; the same slug or an empty field does nothing; a name with no letters or digits is refused with an alert (it would make an empty slug). The harness's refusal is an alert, and the old name stays. Renamed, the row keeps its place, its selection and its layout (they are keyed by the conversation's stamp, which a rename keeps); an agent mid-turn renames at its next prompt, and an alert says so. An agent with a role or a starter, in a microspace with a mail address, is mailed by its address, so an alert after the rename says: "Other agents mailed it as CODE/OLD; that address no longer works."
+  - **Archive** (Archive Agent until macs-15; 2 Dec, macs-6, item 042951; fx-agents-arch's `docs/2026-12-02-archive-done-agents-design.md`; fx-scopekit 15.1.0):
+    - **Where:** File › Archive in the menu bar (macs-4), and below Move to Bin in an agent's row menu.
+    - **Offered** only for a folder agent's row, and only where the window's harness offers `archive-conversation` (`canArchiveAgents`); hidden otherwise.
+    - **Applies** to an agent with a conversation that isn't running: inactive, or ended here (exited, or failed to start).
+    - **Greyed** while it runs ("Stop it first") or while another app holds it ("Active in another app"); a right-click hides it then.
+    - **No question:** it asks nothing, since nothing is lost; so no ellipsis.
+    - **Archived:** the harness moves the agent's package into `z_archive/`; the row goes, as a deleted agent's does, and the list is read again. A refusal shows as an alert.
+    - **Several rows:** the menu bar archives each selected row that can be archived now; a several-row right-click has no Archive (a choice to revisit).
+    - **Not for a file's agent** (a choice: the design names folder agents' rows).
+  - **Right-click menus hide what doesn't apply** (macs-13, 30 Nov; the agent menus design's decision 2):
+    - **Hidden, not greyed:** a right-click menu lists only what can act now, as Apple asks; the menu bar keeps greying out, with its note.
+    - **A tick that is on always shows,** greyed with its reason as a tooltip when it can't be turned off (Receive Mail on the recipient's own row); no other right-click item has a tooltip.
+    - **Dividers:** a group left empty is hidden with its divider.
+    - **Several rows:** the actions common to them that some row can take now, as `AppModel.rowMenuPlan` lays them out; "No Common Action" when none is left.
+    - **Groups** (macs-29, the right-click menus design in fx-agents-arch): `AppModel.rowMenuPlan` (`App/AppModel+RowMenuPlan.swift`) lays the actions out in `MenuGroup`s, each in `RowCommand` rank order. The groups run in the menus redesign's merged order (macs-15): Open, New, Run, Idle, Settings, the item, Copy, Attach, Favourites, Close, Removing, then a link's own; `fillRowMenu` renders it, one divider between groups. The plan holds the selection's actions and, for one row, its agent and shell items (macs-30), its own items, its "new" items and its extras (macs-31). The path bar's menu is its tree row's. There are no ghost rows since macs-54, and their menu items went in macs-55 (105446).
+    - **The builder** (021502): `RowMenuBuilder` (`Views/RowMenuBuilder.swift`) draws a plan as an `NSMenu`, with its items aimed at the builder. Its owner holds it, since an item's target is weak. The list navigator holds one (`rowMenus`), and its `fillRowMenu` forwards to it.
+    - **Open in New Window** (macs-24, 084225): on one agent, open file, file agent, file that opens, folder or microspace row, in the Open group; `NewWindowItem` says what it opens, and [several windows](several-windows.md) how.
+      - It opens one item alone, never the panel; since 102328 it has no menu bar home of its own (File's item is Open Panel in New Window), so it is a right-click-only exception.
+      - The composer's `/view-window` runs File's Open Panel in New Window since 102328 (the row before, since macs-15).
+    - **Duplicate on a folder agent's row** (macs-15): copies its package beside it, and the harness makes the copy a new agent (macs-13). A file's agent has none: its copy would name no file.
+    - **No Move to Bin on a viewer's or an editor's row** (macs-15, the menus redesign): File › Move to Bin bins its file, its agent with it. A closed file's row bins the file and its agent; the agent alone goes from its own row, or its pane header's Move Agent to Bin….
+    - **A file that opens** has Open in Content Panel, where the column can show it: File › Open in Content Panel's act (macs-16; it was Open, a viewer, which had no menu bar item of that title).
+      - **A link to a file:** both open its original in a column (`linkOriginalFileURL`), never the link's own path; a click still shows the original in the side panel.
+    - **Open in Navigation Panel** (macs-16): on a folder's, a microspace's or a link to a folder's row, where the list can open it; it makes the folder the list's root, as File › Open in Navigation Panel does (`RowMenuEntry.Run.listRoot`).
+    - **No Edit on a row** since macs-15: the viewer's own Edit button and File › Edit open the editor.
+    - **Gone from the rows** (macs-15, the menus redesign): Show Tool Calls (the agent's header button), Use Emergency Provider (its slash commands stay), Move to New Window, and Make a New Agent from This Copy. A right-click item needs a menu bar home of the same title.
+    - **The title test** (macs-16): `RightClickMenuBarGuardTests` builds every kind of row's menu and checks that each item has a menu bar item of the same title. The design's exceptions are the only ones without: Close Shell, Copy Command, Open Link, Copy Link and (since 102328) Open in New Window.
+    - **Right-click in the content** (macs-17): a link's menu, in a transcript or a viewer, and a path bar name's are their rows' plans. The title test checks them too.
+    - **A link's context:** `rowMenuPlan(..., line:)` takes a link's line; the file's Open in Content Panel then opens it there (`RowMenuEntry.Run.file`).
+    - **A link's menu is its row's** (021502, macs-12; `App/AppModel+LinkMenu.swift`):
+      - **The row:** `linkRow(for:)` finds it whatever the filter tab shows: a file with a viewer or editor open, that row; any other file in the macrospace, its file row; a folder, its folder, microspace or root row.
+      - **The plan:** `linkMenuPlan(to:line:copyText:)` is that row's plan for the row alone, without Rename…, then the Link group (Open Link, Copy Link).
+      - **Several rows selected:** a link still acts on its own row.
+      - **No row:** a web or mail address has Open Link; a file outside the macrospace that exists, Open With ▸ and Show in Finder; a missing file or an anchor, Copy Link alone.
+      - **Where it shows:** a transcript's link (the link's section comes first, then the transcript's copy items), and a viewer's document link (`LinkMenu`, in SwiftUI and in `MarkdownDocumentView`). With no window model (tests), a transcript link has Copy Link alone.
+      - **Greyed items** in a link's menu show greyed with their reason, as a row's do; `FileOpenChoice` is gone.
+      - **No subtitles** (7 Dec, 085434):
+        - **Before:** the clicks that do the same (⌘-click, ⌥⌘-click, click) were subtitles here (045514)
+        - **Now:** they show in the link's hover pop-up (`LinkHoverPopup`, `LinkClick.hints(for:opensInApp:)`)
+        - **Gone:** `RowMenuEntry.subtitle`
+      - **The hover pop-up** (7 Dec, 085434; macs-1 the transcript, macs-2 the terminal, the markdown viewer and the Mailer):
+        - **A small pill at the view's bottom-left,** as Safari shows an address: the target (the URL, or the path shortened in the middle), then the hints
+        - **The hints:**
+          - **A file the app shows:** "⌘-click opens in the content area · ⌥⌘-click opens in a new window"
+          - **A web link, or a file another app shows:** "click opens it in the front · ⌘-click opens it behind"
+        - **After 0.3 s** (`LinkHover.delay`); gone at once when the pointer leaves, the view scrolls, or a key or click comes; none while a mouse button is down
+        - **One link to the next** changes the text in place; the pill moves to the bottom-right while the pointer is in the bottom-left corner
+        - **It takes no events** (`hitTest` gives nil), so it never blocks a click
+        - **No target, no pop-up:** Show Earlier, an `#anchor`, a shell line (it gets the hand), a link a click ignores (a refused scheme, a gone file)
+        - **One pop-up for every view:** `LinkHoverPopup` and `LinkHover` live in `MacsTerminal`, and each view has a driver
+          - **The transcript:** `StaticLinkPointer`
+          - **The terminal:** `TerminalLinkPointer`, by the route a click takes (`TerminalLink.hover`); it shows without ⌘, and says "⌘-click" where the view's mode wants it; the hints are "opens it", "opens it in its app" or "shows it in Finder"
+          - **The markdown page:** `LinkPressTextView.hoverContent`, from `AppModel.viewerLinkHover`; the content-area hints for a file a viewer opens
+          - **The Mailer:** the same text view, from `MacromailPresentation.hover`; a click opens a file in its app, so it gets the other kind's hints
+    - **Titles match the menu bar's** (macs-32):
+      - Move to Bin on one row or several, an agent's too, as File's (macs-15; Move Agent to Bin… and Move Agents to Bin… before).
+      - A shell's stop is Stop Now on its row, in its column's header, and as the stop button's spoken label (`ShellCommandLook.stopTitle`).
+      - New Folder comes before New Text File, as in the File menu.
+      - A file agent's and a shell's open item is Open in Content Panel, as File's (macs-7).
+      - A file agent's row has no Rename…: a file agent is named by its file. The file's own row has it.
+    - **The SwiftUI menus run in the same order** (macs-34), each from a static list their tests read:
+      - A shell column's header (`ShellHeader.contextItems(for:)`, its groups by `RowCommand.groups`): [Open in Content Panel, Open in New Window] / [Stop Now] / [Copy Command] / [Close Shell], with the menu bar's titles (macs-23).
+      - A Favourites row (macs-23): the plan of the row it stands for, with Remove from Favourites (`AppModel.favouriteMenuPlan`, drawn by `PlanMenuItems`), then the place's own items (the Mailer's, the Pace items; `FavouritesColumnView.ownItems`). [The navigation column](navigation-column.md) has the rest.
+    - **A guard keeps the order** (macs-52; fx-agents-arch's `docs/2026-11-30-macroscope-right-click-menus-design.md`, step 7):
+      - `RightClickMenuBarGuardTests` builds the menus offscreen: each kind of row's (`fillRowMenu`: the root, a microspace, folders, a file, several rows, an agent, its shells) and the Agent menu.
+      - It fails when a divider is at an end or doubled, when one run between dividers mixes groups, or when the groups run out of order.
+      - The Agent menu is checked against its own lines (macs-14), not the groups.
+    - **Cut, Copy and Paste** in a text view's own menu stay as the system draws them.
+    - **Column 1 has every item the old sidebar's menus had** (arch's decision for macs-13), each only where it can act:
+      - New Agent on a subdirectory (both New Agent rows read "New Agent").
+      - Open in Content Panel on an agent or a viewer: a new column of the strip (macs-25, [several windows](several-windows.md)), or the one already showing it (macs-7).
+      - A column header's right-click: Close Column, then Close Other Columns. Move to ▸ went in macs-8.
+        - Close Other Columns closes the other strip columns and side slots; the side panel's own view stays.
+        - Editors save first; a shell running a command stays open, with no asking.
+        - It greys when nothing else can close.
+      - Attach Agent ▸ on a file, with the microspace's open folder agents.
+      - Duplicate on a plain file or folder.
+      - On an agent's row (a folder agent's, attached to a file or not), the Agent menu's items the selection's actions leave out: Wake, Stop After This Turn, Carry On, the ticks, Attach to File…, Detach from File; and File's Rename… and Archive. Receive Mail shows its tick, its dash or no mark, and stays live in all three.
+      - The agent's items, New Shell and the shell row's items are entries of the row's plan (`AppModel.rowMenuPlan`, macs-30), one per command, in its groups and rank order. Where a selection action and an agent item are one command (Start, Stop Now), the action's entry is kept.
+      - New Shell and New Unsandboxed Shell on an agent's row, while it can open one.
+      - On a shell's row (item 135231, tour findings 95 and 96): Open in Content Panel, which opens the shell in a new column at the right, or brings forward the slot that holds it; Stop and Copy Command for its command; Close Shell, asking first while its command runs. On the agent's own first shell, Close Shell is greyed, with "The agent's own shell can't be closed." as its tooltip, so every shell's menu has the same items.
+      - The row menus take File's open title (macs-14): Open in Content Panel on a shell's or viewer's row was Show in Content Column, then Open in Side Column, then Open in New Column.
+  - **The menu bar acts on the selected rows,** as Finder's does (macs-15, 30 Nov; the agent menus design's macs-d; `AppModel+MenuBarSelection.swift`):
+    - **Every selected row,** through `SelectionAction`, as a several-row right-click does: one question for the lot, the failures in one alert.
+    - **Whichever row was selected first:** a microspace or folder as the first row changes nothing (the Agent menu's `several` target).
+    - **No ticks:** one agent's tick isn't true of them all.
+    - **Enabled** when every selected row offers the item and some row can do it now (`menuBarCan`).
+    - **Greyed, with a tooltip** (`menuBarNote`): "Not every selected row can do this" for a mixed selection; "No selected row can do this now" when each offers it but none can act. With one row selected, File's greyed items have no note (macs-14).
+    - **Wake, Stop After This Turn and Carry On,** which `SelectionAction` lacks, act on each selected agent that can take them now.
+    - **For one agent alone:** the ticks, Attach to File… and Detach from File are greyed ("Select one agent").
+    - **File › Show in Finder and Open With ▸** follow the same rule.
+    - **Sleep Idle Agents:** the selected microspaces when any are selected, as their rows' own item does; else every window.
+  - **Every agent's row menu** has the Agent menu's items in its groups and order, hiding what doesn't apply; the row's Finder items go before Move to Bin, and a file agent's row then has its file's own (New Text File, the bin). The shell-only Rename…, Clear Custom Title and Resume are gone with the plain shells.
+  - **Show in Finder on an agent's row** (macs-40, 105507), from its menu or File › Show in Finder alike:
+    - **A package agent:** its package folder, `<slug>.agent`, selected in its parent folder (`AppModel.revealTarget`); an absolute package path is taken as it is.
+    - **A file's agent** has no agent row yet: its viewer or file row shows the file.
+    - **An old-store agent,** with no package: its home folder.
+    - **A shell, or a folder not on disk:** the working directory, else the microspace's folder, as before (`finderTarget`).
+  - **View**, one flat menu, a divider between each group (macs-12, fx-agents-arch's `docs/2026-12-06-menus-redesign-design.md`; a submenu per part of the window from item 140632 until then):
+    - **The rule:** a panel's item says Show or Hide, as Finder's do; a mode or an option is ticked; the keys stayed on their items.
+    - **Favourites:** Hide Favourites / Show Favourites (no key since the tour).
+    - **Navigation:** Hide Navigation / Show Navigation (⌃⌘S, macs-21: the key window's navigation list); Hide Services / Show Services (no key; item 133730: hides the two Services groups; a checkmark until item 140632); then Visible Items ▸.
+    - **Visible Items ▸** (Filter until item 140632; Navigation Column until the tour): the agent filters, Selected, Attention, Active, All Agents and All Files on ⌘0 to ⌘4 (macs-8; All Files since item 034051; Attention since 135300), the one in force ticked; a separator; then Show Hidden Files / Hide Hidden Files on ⇧⌘. (a checkmark until item 140632), spelt `>` with ⌘, since `.` with ⇧ in the mask matches a plain ⌘. (fixed in 034812, macs-2).
+      - **Show Idle Agents / Hide Idle Agents** (⇧⌘I, item 003050) follows Hidden Files; it changes only Active.
+    - **Arrangement:** Tab View and Column View (a heading over them until tour finding 105, item 135231), the one in force ticked, both greyed when the shown item has nothing to arrange, no key (⌃⌘P is gone).
+    - **Splits:** Split Right ▸ and Split Down ▸, then Close Leaf, after the arrangement group (050702).
+      - Each Split submenu fills when it opens, and is empty with no item selected.
+      - It lists the contents the shown item can place: its columns other than the conversation, and Tool Calls.
+      - Choosing one splits the active leaf, the one holding the active column (else the conversation's), and puts that content in the new part: right of it, or below it.
+      - Close Leaf closes that leaf and its contents' columns.
+      - Close Leaf is greyed with no item, when the leaf holds the conversation, when it is the only leaf, or when it holds a pinned column.
+      - There are no keys.
+    - **Reset Layout** follows Close Leaf (050702, macs-5): it drops the shown item's own tree, so its kind's default shows again.
+      - It is greyed when the item has no tree of its own.
+      - **The defaults file** is `~/.config/fx-macroscope/default-layouts.json`, beside `hosts.toml`: `{"version": 1, "trees": {KIND: TREE}}`, a tree in the layout file's own form.
+      - **The kinds** are `folderAgent`, `fileAgent`, `macromail`, `audit` and `other`; a kind with no entry keeps today's look.
+        - `fileAgent` is every file item, with an agent or without.
+        - The macrospace's row has no kind: the owner rule shows nothing for it (050702, macs-6). An entry under a name that is no kind (an older file's `macrospace`) is ignored.
+      - **A default says which contents and where** (the design's "What a default says").
+        - **The stand-in for the item's own file** is written `"ownFile"` as a tab, for example `{"leaf": {"tabs": [{"conversation": {}}, "ownFile"]}}` (the design calls it `file(self)`). It is only read, never written back.
+        - In the app it is the viewer with an empty microspace and path (`RowColumn.Content.ownFile`), which no real viewer has. It never reaches a row (`showInRow` refuses it).
+        - It resolves to a file item's own viewer, and is dropped for any other item (`DefaultTrees.resolvedTree(for:)`); a stored tree holds the resolved viewer.
+        - **What an item can show** of a default (`DefaultTrees.showable(for:hasAgent:)`): its conversation always, Tool Calls only with an agent, its own file only for a file item.
+        - **The default row holds the default's Tool Calls** for an item with an agent (`LayoutBook.defaultRow(for:)`). An item with no row of its own has that row, and the sparse file compares with it.
+        - **A Tool Calls column closed by hand** is stored as a row without it (`setRow`), so it stays closed. A tree holds only what its row holds.
+        - **The item's own file** is the row's already; a default's other contents are dropped when the tree is read.
+      - A missing file is the built-in defaults, logged at debug level.
+      - An unreadable or newer one, or a link or folder at the name, is moved aside to `….bad` and logged with its reason.
+      - The file is read when a macrospace window first loads its layouts: an edit shows after the macrospace is reopened or macs is relaunched.
+      - **An item's tree is stored only when it differs from its default** (made to fit its row). A different front tab counts as a difference.
+      - The code: `DefaultTrees` (`MacsModel`), `LayoutBook.defaultTrees`, `AppModel.resetLayout()`.
+    - **File kind:** Viewer and Editor for the file in front, each with its ⌥ alternate, Open in Viewer and Open in Editor (macs-10; see [viewers and editors](viewers-and-editors.md)).
+    - **Conversation:** Hide Conversation / Show Conversation (the shown file agent's transcript and composer; Hide Transcript until item 140632, Hide File's Transcript until the tour; no key since 2 Dec, it was ⌃⌘T).
+    - **Transcript mode:** Formatted Transcript (⌥⌘1) and Plain Text Transcript (⌥⌘2) for the shown agent, the one in force ticked (Formatted and Plain Text until macs-12).
+    - **Wrap Lines** (v1.186.0): line wrap on or off for the shown agent's Text view or editor, ticked; since item 125257 the Rendered transcript too, wrapped by default; disabled, never hidden, when none is shown.
+    - **A divider last,** so AppKit's Enter Full Screen sits apart.
+    - **The title bar's overflow menu** names its items as View's: Visible Items (Filter until item 140632), its filters ticked, then Show or Hide Hidden Files, Show or Hide Idle Agents and Show or Hide Services.
+    - **The code:** `ViewMenuOwner.viewGroups()` lists the groups, from `favouritesItems()`, `navigationItems()`, `arrangementItems()`, `splitItems()`, `fileKindItems()`, `conversationItem()`, `transcriptModeItems()` and `wrapItem()`; Visible Items ▸ is built with `holder(_:items:target:)`; `ViewMenuTests` checks the structure, titles and keys.
+    - Reveal in Files (⇧⌘J) left the menu in the tour (finding 35), and the viewer row's menu in macs-14. Close Content Column went in the same finding, and the slot header's right-click item in macs-14: a slot's × closes it.
+    - Select Text in Transcript is gone: the transcript is always selectable.
+  - **Go:** Back (⌘[) and Forward (⌘]) alone. Enclosing Folder (⌘↑) and Go to Folder… (⇧⌘G) went in macs-12: the path bar's parents and Back are the way up. The places menu (macs-3, 29 Nov) is gone: they are column 0's rows ([navigation column](navigation-column.md)).
+  - **Window** (the tour's finding 47, 30 Nov): Minimize (⌘M), Zoom and macOS's own items; Show Next Tab (⇧⌘]) and Show Previous Tab (⇧⌘[), in Go until 2 Dec; Bring All to Front; then the open windows, headed by Scratch Macrospace.
+    - Scratch Macrospace has the `scribble` icon, and a tick while the scratch window is main (none while it's minimised).
+    - It is always there, greyed only with no scratch folder: choosing it opens the scratch window when it's closed.
+    - The scratch window is left out of AppKit's list (`isExcludedFromWindowsMenu`), so it is listed once.
+    - `WindowMenuOwner` (`App/AppWindowMenu.swift`) is the menu's delegate: at each update it puts the item just before AppKit's first window item, or, with none, last after a separator of its own.
+  - **Help** (the tour's finding 48, 30 Nov): macOS's menu search, then FXMacroscope Help (the functional design on GitHub) and Release Notes (the running version's GitHub release; the releases page with no version).
+    - No keys: ⌘? stays with the search.
+    - `HelpMenuOwner` (`App/AppHelpMenu.swift`) owns the items and opens each URL through an injected opener.
+  - **Every right-click item is also in the menu bar** (tour finding 44, macs-16; fx-agents-arch's `docs/2026-11-30-macroscope-agent-menus-design.md`, decision 1).
+    - **The menu bar acts on the selected rows.**
+    - **Its item has the row's title** (decision 7), or the one the design names for its home (Stop Now for a shell's Stop, Copy for Copy Command).
+    - **The exceptions stay in right-click menus:** the Mailer's Deliver Now and Restart; the Pacer's policies; a link's Open Link and Copy Link; a transcript row's copy items; a lost or orphaned package's repairs; the column chooser.
+    - **The guard:** `RightClickMenuBarGuardTests` catalogues each right-click item with its menu-bar home, and fails on one with none, or on a right-click menu or title it hasn't catalogued.
+  - **Provider** (macs-4, 27 Nov, v1.206.0; the menu left the bar in the tour and its `NSMenu` was removed in 150511; `ProviderMenuOwner` stays as the runner of the providers' lists): the default provider has two levels (150511).
+    - **Global:** the user's `microspace.local.toml`, set from Omniservices › Providers (its section is titled "Global default provider").
+    - **Macrospace:** `.macrospace/microspace.local.toml`, which wins over the global one, set from Macroservices › Default Provider.
+    - **A click** runs `fx-microharness --set-default-provider NAME`, with `--macrospace ROOT` at the macrospace level, or `--unset-default-provider [--macrospace ROOT]`.
+    - **Where it runs:** through a login shell, in the window's macrospace root (else `$(user-config)`).
+    - **No macrospace root:** a macrospace click runs nothing; it never falls back to the global level.
+    - **The report:** an alert in the window that asked, not the last key window.
+    - **An older harness:** until it lists `--unset-default-provider` in `--help` (asked at launch, and again when asked while off, at most once a minute), the lists are greyed with "Needs a newer fx-microharness".
+    - **A newer harness** turns them on with no release of the app.
+    - **The row's state** is kept in `AppModel.macrospaceDefaultProvider`: read after a set, when the pane appears and when the window comes to the front, never on a redraw.
+  - **Claude Account** (gone since 30 Nov, tour finding 46: its accounts, emails, switch and Add Account are in the Providers pane, run by `ClaudeAccountRunner`, [usage and account](usage-and-account.md); what follows is how the menu was) (28 Nov, v1.215.0, claude-accounts macs-1; fx-agents-arch's `docs/2026-11-27-claude-accounts-design.md`): it was beside Provider, and shown only when the installed harness lists `--claude-account` in its `--help` (asked at launch, and again when the app comes to the front, at most once a minute). Each Claude Code account, read afresh from `fx-microharness --claude-accounts --json` each time the menu opens, with its email and last 5-hour and weekly figures under its name, and a check by the active one. Since 30 Nov (backlog `20261129065721`) a second line under the figures says when the limits reset: the most constraining window's reset (the one named limiting, else the fullest), then the next reset of any shown window (`Weekly resets Fri 13:00 MEL · next 5-hour 15:26 MEL`), once only when they are the same window. Only the 5-hour and weekly windows count, so when Weekly Opus limits, the line names the fullest of those. Picking one runs `fx-microharness --claude-account NAME` through a login shell and shows what it said in an alert (it says so when that account is limited and agents stay held); every agent on `claude-code` moves to it at its next turn. **Add Account…** asks for a name (1 to 32 lowercase letters, digits and hyphens, starting with a letter or digit, not `default`), then shows a sheet, "Sign in in your browser…" with Cancel, while `fx-microharness --add-claude-account NAME` waits for the browser sign-in (up to 10 minutes), and its result when it ends; Cancel stops it. Since em-macs-1, Emergency Provider for All and Emergency Off for All follow a separator at the foot, where a provider is named or an agent is switched.
+  - **Settings… (⌘,)** (the tour, 30 Nov; arch's `docs/2026-11-30-macroscope-settings-design.md`, macs-a and macs-b): opens the Settings window, with a pane each for User, Macrospace, Microspace and Agent.
+    - **What it shows:** the macrospace, microspace and agent of the selected row in the window last in front, read again when a window comes to the front; a pane with none says why.
+    - **The file panes:** each lists its level's config files in order, each with one small line on its reach, and "· not made yet" when the file doesn't exist (003724); a file opens with its default app, made with its header when missing.
+    - **The Agent pane:** the agent's tier, provider and model, each its pin from `meta.json` or "follows the config"; whether it stays awake and what it runs on now, or "—" when it isn't running (asleep, stays-awake reads Off).
+    - **Where to change them:** Never Sleep, Allow Sleep and the emergency provider are in the Agent menu.
+    - **The pins** are changed by asking the agent, or with `/tier`, `/provider` or `/model` in its composer. The pane writes nothing.
+    - **Show Package in Finder** reveals the agent's package; with none, the pane says "This agent has no package".
+    - **Send editor context:** a key in the user's `~/.config/fx-agents/macrospace.toml` (macs-5, 27 Nov, v1.206.0), `[macroscope] send-editor-context = true`, includes the open editor in context. It is off by default; a value that is no boolean is logged as a warning and leaves it off, and the macrospace still opens.
+    - **When it takes effect:** the config is read once, as the window opens. A Mac that had the old switch on gets the key written once at launch, and the old default is removed.
+  - **Location** (the agent-location design, fx-agents-arch's `2026-11-27-agent-location-design.md`; scki 7.14.0): the Mac's agents may be told where the human is, from his iPhone; the Mac has no place of its own and no location access.
+    - **The question:** the first time an iPhone offers its place (through a window's harness), the app asks once "Use iPhone 17 Pro as the source of where you are?", with Use It and Not This Device; until he answers, no place reaches an agent. A device he declined is never asked about again; a new iPhone (or FXIsoscope reinstalled) is a new device, and the old source is replaced only on Use It.
+    - **The Locator row** (tour finding 14, 30 Nov: until then a Location submenu in the app menu; named Location until 3 Dec): a row in [the navigation column](navigation-column.md) after the Resumer, always there, quiet with no source.
+    - **Its pane** (`LocationPaneView`; fx-agents-arch's `2026-11-30-macroscope-location-screen-design.md`, tour finding 72) is drawn like the Pacer's: the column header (the location symbol, "Locator", the source and its note), then a scrolling body at most 640 wide, in two quiet sections.
+    - **Agents are told:** the place in words ("Hobart, Tasmania"), its accuracy, its age in words (the exact time as a tooltip), and the exact `[place: …]` line the agents get. A stale place is greyed, with the line that told them it went. With no place, it says why.
+    - **Source:** a radio list of the source, every other iPhone by name (offered, or declined and "Not used"), then None. A click on a row makes it the source; None withdraws the place from every agent and counts the device as declined. With no iPhone yet, a greyed row says so.
+    - **Kept:** the source and the declined devices are this Mac's own settings, for every macrospace; each window's harness is told the source when it shares, and every running one when it changes.
+    - **The level** (precise, time zone, off) is `[agent] place` in MICA's config, the narrowest value in the chain winning; the app neither shows nor sets it, so no window can widen what a config narrowed.
+    - **In the transcript and the trail:** a turn's `[place: …]` note shows as a harness row (scopekit's), and the trail's place entries (shared, changed, withdrawn, refused) have a location symbol.
+  - **Remote:** remote macrospaces were removed on 30 Nov; see the retired [remote macrospace design](../remote-macrospace-design.md).
+- **Always dark** (v1.99.0, the human: "no need to support both light and dark mode"): a dark background with brighter text, whatever the Mac's appearance, in every window, sheet and alert; Increase Contrast still applies. The file viewer's web pages keep their white page, as documents and diagrams are drawn for it.
+- **Open Panel in New Window** (102328; the human: "no interest in popping out single columns"): it replaced Move to New Window (macs-31), which had replaced Open in Sub Window and every pop-out
+  - **Where it is:** every ↗ (a column header's, a tab's, an agent's, a file's, a shell's; `ColumnHeaderLook.popOutTitle`, `SlotHeader.popOutTitle`), File's item and the composer's `/view-window`, all titled `AppModel.openPanelInNewWindowTitle`.
+  - **What it does** (`openPanelInNewWindow(from:)`): the whole content panel of the window it came from, in a new window, its navigation and favourites hidden.
+    - Never one column: a column's ↗ opens its window's panel.
+    - The first window keeps its panel (D2); the two share the item's row ([several windows](several-windows.md)).
+    - Always a new window, never one reused.
+    - A one-host item (a terminal) moves to the new window, drawn once (`leavePlace`).
+    - A place of the window's own (Macromail) opens too, by its saved selection.
+  - **A shell header's right-click Open in New Window** moves that one shell: it leaves every slot and goes with its agent, alone in a new window, shown in its column (`onMoveShell`, `moveShellToNewWindow`).
+  - **The row menu's Open in New Window** opens one item alone (`openInNewMacroWindow`).
+  - **Saved sub windows migrate** (`LayoutMigration.retireAgentWindows`, run from `adoptFrame`): each agent's or viewer's record in `agentWindows` becomes a window of its own, behind the rest, at its frame, showing its item with navigation and favourites hidden; shells' records are dropped, and `agentWindows` empties.
+  - **Older still:** a sub window saved before the layout file (M1, `MacroSpaceSettings.windows(for:)`, under `macrospaces.windows.`) is carried into `agentWindows` first (`attachLayouts`), then migrates the same way.
+  - **Sub windows are gone** (macs-32): the second view of a session in a plain window (v1.32.0 to macs-31), its placeholder, `SessionWindowView` and the terminal and transcript mirrors were deleted.
+- **The tab is the header** (D5): in Tabs, and for a column spilled into tabs in Columns, the column's own header loses its icon, name, close and pop-out (the tab has them) and keeps only its actions (a viewer's zoom and file details, a shell's command status).
+- **The main window's title** (7 Dec, item `20261207111915`; replaces tour finding 53's path title) is `macrospace — microspace — item`, with a spaced em dash and no paths. Code: `AppModel.plainTitle(of:)`.
+  - **An agent, its shell or a file:** the macrospace, its microspace and its name; an agent with no name yet is "New agent".
+  - **A row of no microspace:** the macrospace and the row's name: Macromail, Audit, Pacer, Providers, Resuming, Locator, MCP.
+  - **Nothing selected, or a file conversation:** the macrospace's name alone.
+  - **A microspace row:** the macrospace and the microspace, even when an agent is shown beside it.
+  - **A folder row, clicked:** the click clears the agent, the pane shows the folder, and the title is the macrospace alone.
+  - **A folder row, selected without a click** (a rename, a new microspace): the agent stays shown, so the title stays on it.
+  - **A missing part:** leaves no dash.
+  - **The list root:** no longer changes the title.
+  - **Several windows:** a window with the same title as another is numbered `(2)`, `(3)`.
+- **The whole title bar drags the window** (30 Nov, item `20261129110138`; fx-agents-arch's `docs/2026-11-29-drag-title-bar-design.md`): the strip above the columns moves the window wherever nothing in it takes the click.
+  - **Buttons stay buttons:** the toolbar's items, the traffic lights and anything else in the strip still take their own clicks.
+  - **The title text drags too** (30 Nov, item `20261130022816`): the window's title and the empty space beside it move the window as the rest of the strip does.
+  - **The title is a toolbar item** (30 Nov, tour finding 55): AppKit's own title is hidden (`titleVisibility = .hidden`), since a unified toolbar's title takes the flexible space and pushes the filter to the far right. `MainWindowToolbar`'s title item is a label showing `window.title`, after Back and Forward, so the filter sits just right of it.
+  - **The items start at Favourites' edge** (160821): the toolbar's first item is a tracking separator on the split view's first divider (`MainWindowToolbar.favouritesEdge`), so Back and Forward, the title and the filter sit over the list, clear of the traffic lights. Favourites' part of the bar holds the traffic lights and empty bar.
+  - **Back and Forward** (160821, fx-agents-arch `docs/2026-12-06-title-bar-design.md`): the system's own bordered buttons (`chevron.left`, `chevron.right`), two items in one `NSToolbarItemGroup`, which AppKit draws on one glass surround. The group is not navigational: AppKit would put it ahead of the tracking separator, over Favourites (021403). `MainWindowToolbar.apply` enables each from the window's place history. The SwiftUI `HistoryLozenge` is gone.
+  - **The filter** (160821; `Views/ListFilterControl.swift`): AppKit's `NSSegmentedControl`, large, in a bordered item, sized by the system (it replaced a SwiftUI picker held at 300 pt). AppKit sizes the item's glass platter to the item's view, with no room of its own, so the view is a holder (`ListFilterControl.Holder`) with 8 pt either side of the control (021404). Its chosen part is the standard blue (`selectedSegmentBezelColor`, `StandardBlue.nsColor`; item 040516) while the window is key, the system's grey otherwise. Not a toolbar item group: a group's control can't be given that colour.
+  - **A double-click** does what System Settings › Desktop & Dock says for a title bar: zoom, fill, minimise or nothing. With no setting, it zooms (not yet confirmed against macOS 27's own default; see [hard-won knowledge](../hard-won-knowledge.md)).
+  - **Fill has no way back:** it sets the frame to the screen's visible frame; a second double-click doesn't restore the old frame, as the system's Fill does.
+  - **Full screen:** no strip, so nothing drags.
+- **Columns 2 onward's background** (30 Nov, item `20261129235407`): the colour of the navigation column's darker row stripe, in light and dark, so the columns don't look disjointed beside the list.
+  - **Where:** the transcript, the viewers and editors, the shells, the Mailer, Auditor, Resumer, Pacer and Providers panes, and the placeholders. The tab bars keep the window's background.
+  - **In dark mode** (30 Nov, tour finding 76): a fixed #2A2827, the list's medium grey.
+- **This Mac remembers** (MACS's own settings, keyed by `local:` and the macrospace's path; never in the macrospace): which macrospaces were open at quit — they open again at launch, everything inactive — and each one's window frame, navigation column width (v1.95.1: the width as last dragged, put back on relaunch and whenever the macrospace opens again) and selection (the microspace, and the conversation when a conversation's row was selected). Shells and fresh sessions aren't saved. Each fails safe (M1): a window whose title bar is no longer on a screen (a display gone, the arrangement changed) comes back centred on the main screen, shrunk to fit; one partly off is moved onto its screen; a navigation column width too wide for the window is narrowed to leave the detail 400 points, keeping the saved width for a wider window.
+  - **Since macs-22** each window's frame, columns, list state and selection are in the macrospace's layout file instead, one record per window: see [Several windows](several-windows.md).
+  - **Since macs-23** each record also keeps the window's monitor and whether it was in full screen, so it opens on that monitor again.
+  - **Column widths** (130530): every table with resizable columns saves the widths the human sets and restores them at launch and in a new window.
+    - **Where:** AppKit's column autosave, in the app's preferences (not the layout file), through `ColumnAutosave` (`Views/ColumnAutosave.swift`).
+    - **Per macrospace:** the main list, the audit trail, the microbox table and the unread table each keep a name per macrospace (`<table>.<settings key>`); a window with no macrospace yet saves nothing.
+    - **A new table** must call `ColumnAutosave`; `ColumnAutosaveTests` fails on one that doesn't.
+
+
+## How it is built
+
+- **Columns 2 onward's background** (item `20261129235407`): `ColumnsBackground.color` (`Views/ColumnsBackground.swift`), a dynamic `NSColor`; `swiftUI` is the same for SwiftUI.
+  - **The source:** `NSColor.alternatingContentBackgroundColors`, the colours the list's stripes use; the darker one by lightness, a translucent stripe taken over `controlBackgroundColor`.
+  - **The catalog colour itself:** it returns the stripe's own colour, not its value, so it draws as the stripe does, wallpaper tinting included.
+  - **Why:** the transcript filled with `textBackgroundColor`, which isn't tinted, so in dark mode it drew darker than the stripes.
+  - **Dark mode is fixed** (30 Nov, tour finding 76, item `20261130135234`): `darkStripe`, #2A2827, since the stripe's catalog colour drawn solid came out #1E1E1E; it doesn't follow a wallpaper's tint.
+  - **Tests:** `ColumnsBackgroundTests` draws the transcript's pane and a list-style table in light mode and compares their pixels; in dark mode it checks the transcript is #2A2827.
+- **The window colour** (arch backlog `20261124012902`, Mac only; design: fx-agents-arch `tmp/2026-11-23-194825+0800/design-window-colours.md`, its step macs-1 without the picker):
+  - **The value:** `WindowColor` and `RGBA`, in fx-scopekit's `MacsSharedCore/WindowColor.swift` since 7.6.0 (macs-3, 27 Nov, item `20261124013616`, so the phone draws the same colours; before, `Sources/MacsModel/WindowColor.swift`; the files that name them import `MacsSharedCore`) (American spelling in code and config, the human's UI principle of 24 Nov), pure: `.named(Name)` or `.rgb(RGBA)`; `Name` lists the colour-blind palette first (v1.197.0, item `20261124133722`, arch/designer-2's palette design: `core` navy, steel, violet, vermilion, yellow, stone, ink; `extras` magenta, cream), each with its `swatch` and its own `band(dark:)` (`RGBA(hex:)` values from the design), then Apple's system names (`isPalette` false; `yellow` is the palette's); `parse` takes a palette name, `none` (`.some(nil)`), `#RRGGBB` or `#RRGGBBAA`, case-blind, and gives nil for anything else; `problem` words the warning
+  - **The config:** `MacroSpaceConfig.color` from `[macroscope] color` (`colorKey`), the narrowest file winning; a bad value is no error (unlike `share-port`): `color` is nil and `colorProblem` holds the warning, which a narrower good value clears. `AppModel.open(macrospace:)` logs it (`WindowColorLook.log`, category `window-color`); `AppModel.windowColor` is `macrospace?.config.color`, so a far, anonymous or empty window has none. Read once, at open: the config isn't watched
+  - **The tint:** a palette name's band is `WindowColor.paletteBand(_:over:dark:active:)`: exactly its own band colour when active (not mixed at strength 1, which in floating point needn't give it back), mixed at `inactiveShare` 0.6 over the window background when inactive; a system name or an RGB colour uses `bandStrength(dark:active:)` (0.55 light, 0.60 dark since v1.197.0, was 0.30 / 0.35; times `inactiveShare` when inactive) and `mix(_:over:strength:)` (the colour's alpha scales the strength; the result keeps the base's alpha). `Views/WindowColorLook.swift`'s `band` resolves the colour and `windowBackgroundColor` in aqua or darkAqua and takes the palette band or mixes them (`bandRGBA`).
+  - **The Favourites column** (item `20261201002827`): `WindowColorLook.favourites(_:dark:active:)` gives a `FavouritesLook`, the band colour as `fill` and the `scheme` its rows read in; nil with no colour.
+  - **The scheme:** `textScheme(over:)` takes the WCAG contrast (`luminance`, `contrast`) of black and of white text on the fill, and picks the higher; the worst case, for pure black or white text, is about 4.6:1. The label colour (about 85%) and the secondary colour (about 50%) read lower than that.
+  - **Its modifier:** `FavouritesFill` in `FavouritesColumnView` hides the list's own background (`scrollContentBackground(.hidden)`), sets the rows' colour scheme, and puts the fill behind, ignoring the safe area so it runs up past the title bar.
+    - **With no colour, solid too** (item 091502, the human, 5 Dec: the glass let a colour under the window show through): the sidebar material (`SidebarMaterial`, an `NSVisualEffectView`, `.sidebar`) blended within the window over `windowBackgroundColor`, so it keeps the sidebar's look over any background.
+  - **Active and dark:** from SwiftUI's `colorScheme` and `appearsActive` (the app active, and the window key or main).
+  - **Symbols:** in the accent colour with no fill; in `.primary`, the words' colour, on a fill, so they read as the text does.
+  - **The title bar:** never the window colour. The coloured title-bar band (`WindowColorBandView`, 30 Nov to 1 Dec) and the transparent title bar it needed are gone.
+  - **The neutral title bar band** (6 Dec, item 160821; `App/TitleBarBand.swift`):
+    - **Why:** under the macOS 27 SDK AppKit draws no title bar background. Over the list showed only its scroll edge effect, over the content panel nothing, and no line under either.
+    - **What:** `MainSplitViewController.titleBand`, the window background colour, the window's whole width, over Favourites too, shown or hidden (160821). It runs from the split view's top to its safe-area top, the title bar's bottom. The window colour shows in Favourites below it.
+    - **The line:** an `NSBox` separator, 1 pt, along the band's bottom.
+    - **Clicks** pass through it (`hitTest` nil) to the columns' title bar drag.
+    - **Its frame** is set in `placeBanners` with the banners'; `DividerCut` hides every divider under the band and the banners together, Favourites' included, so no line runs through the bar.
+    - **Favourites is a plain column** (160821, 044406): `NSSplitViewItem(viewController:)`, not AppKit's sidebar item, which under the macOS 27 SDK floats on glass apart from the window. So the band runs over it, and the split view's thin divider is its line again, from the band's line to the window's foot.
+    - **Tests:** `OutsideTitleBarBandTests` (outside): the band's colour over Favourites, the list, the content panel and the right edge; a line along its bottom; the band from x 0 to the window's width with Favourites shown and hidden; Back and Forward on a surround of their own, and the filter's platter 8 pt wider at each end. `OutsideFavouritesEdgeTests`: the items start at Favourites' edge at each width, and a line runs down that edge (044406). Screenshots in `docs/screenshots/title-bar-window/` (`before-*` from 1.268.0) and `docs/screenshots/title-bar-filter/`.
+  - **Column 1's divider** (item `20261129232227`): `MainSplitViewController` clamps it to column 1's minimum and maximum, measured from column 0's edge, so a drag past them stops there instead of pushing column 0's divider.
+  - **Every resizing divider's grab zone** (item `20261202085332`): a 1 pt line, grabbed about 4 pt either side of it, with the resize pointer as soon as the pointer is in that zone; nothing drawn beyond the line (the SwiftUI splits' zone is an invisible view, below). A divider beside a collapsed column (Favourites hidden) keeps AppKit's own rect, so the list's left edge starts no drag.
+    - **AppKit splits** (`MainSplitViewController`, `SuitePaneSplit` in the Auditor and the Mailer): `splitView(_:effectiveRect:forDrawnRect:ofDividerAt:)` widens the effective rect with `PanelDivider.grabRect`; AppKit sets the cursor in it.
+    - **Nothing under the zone** (item 043519, 6 Dec): a text view or terminal under a grab zone puts its own pointer there. The list's divider showed an I-beam on the content side, so it seemed to grab on the list's side only.
+    - **The detail starts 4 pt in:** `DetailView` pads its leading edge by `PanelDivider.grab`, filled with the columns' background.
+    - **Why not let the content sit under the zone:** the split view sets the resize pointer, but a view under the zone sets its own as the pointer moves over it (an I-beam, cursor rects and tracking areas), and the two flicker; AppKit gives no way to make the split view's pointer win.
+    - **SwiftUI splits** (the side columns', a file session's two sides, the column strip's): `PanelDividerGrab` sits in a gap `PanelDivider.width` (9 pt) wide, so its zone covers nothing else.
+    - **Its zone is AppKit's** (`DividerGrabView`): it takes the first click, sets the resize pointer and reports the drag. A SwiftUI drag gesture there took no drag.
+    - **Tests:** `PanelDividerTests` (inside); `OutsideDividerGrabTests` drags each divider from 3 pt either side of its line, and checks the content keeps clear of the list's divider. Its screenshots are in `docs/screenshots/divider-grab/`.
+  - **A double-click on a divider shares out the room** (item 044341, 6 Dec; fx-agents-arch's content columns design):
+    - **Inside the content panel** (a divider of the selected item's row, since 153923): every column of the row drops its kept width, so they share the room evenly, each at least its least (`ItemRowView`'s divider, `ItemRowLayout.shared`).
+    - **The divider between the navigation list and the content:** the two get the same width, within the list's 220 to 800 pt and the detail's least (`MainSplitViewController.shareNavigationAndContent`).
+    - **The row's kept widths are scaled first,** so they keep their share (`AppModel.scaleContentColumns`):
+      - each from the width the row draws it at (`AppModel.selectedRowFrames`), its divider included (`ColumnShare.scaled`), and never below its least (the conversation 280 pt, any other 220 pt);
+      - a column with no kept width shares what is left, so it follows by itself;
+      - a spilled tab behind its host keeps its width;
+      - in Tabs, or with no row, nothing changes.
+    - **How it is caught:** `DividerGrabView.onDoubleClick`, and `BannerSplitView.onDividerDoubleClick` in place of AppKit's own double-click. A file session's divider and Favourites' keep what they did.
+    - **Tests:** `ColumnShareTests` (inside: the scaling, the double-click on a grab zone, the split view's divider under a point, the row's widths kept); `ItemRowLayoutTests` (the even share); `OutsideDividerGrabTests` double-clicks a row divider and the navigation divider.
+  - **Its tests:** `MainWindowColumnsTests` (inside: the title bar stays opaque with a colour, column 0 shown and hidden, and the divider's limits) and `OutsideWindowColumnsTests` (outside: screenshots, column 0 shows and hides, and column 1's and the detail's pixels aren't the colour); `FavouritesFillTests` (inside: `FavouritesFill` drawn by `ImageRenderer` is the colour, light and dark, and opaque over red with no colour).
+    - **Column 0's pixels** (item 021800): while it was AppKit's glass sidebar it drew clear in `cacheDisplay` and in Core Animation's `render(in:)` alike; its colour is still `FavouritesFillTests`' and a hand check's. Since 160821 it is a plain column, so `OutsideFavouritesEdgeTests` reads the line at its edge.
+  - **Gone:** the SwiftUI `WindowColorBand` modifier and `WindowTitlebarTransparency`.
+  - **Not `toolbarBackground(_:for: .windowToolbar)`** (v1.195.0, item `20261124124407`): an AppKit window hosting SwiftUI through `NSHostingController` (scene bridging `.all`) never applies it, and the band stayed grey; since macs-3 the window's root is an AppKit split view controller (`MainSplitViewController`) and its toolbar and title are AppKit's (`MainWindowToolbar`), so only the columns host SwiftUI
+  - **The Dock menu's dot:** `WindowColorLook.dockTitle` puts the nearest coloured-circle emoji (`dockDot`: a name by table (navy and steel 🔵, ink ⚫, violet 🟣, vermilion 🟠, yellow and cream 🟡, stone ⚪, magenta 🔴), an RGB colour by hue, grey as white or black) before each of `DockMenuOwner`'s recent agents' titles; the Dock ignores a menu item's image, so v1.195.0's image swatch never showed, and AppKit's own window list takes neither
+  - **Tests:** `MacroSpaceConfigTests` (MacsModelTests; `WindowColorTests` moved to scopekit's `MacsSharedCoreTests` with the type), `WindowColorLookTests` (`fx-macroscope-tests`: the band colour, the Favourites look and its readability for every name, mode and state, the Dock dot, and the colour reaching a window's model through `openMacroSpace` and the launch's `reopenMacroSpaces`, with the config a symlink as in fx-agents)
+- **The title bar drag** (30 Nov, item `20261129110138`; `App/TitleBarDragContainer.swift`):
+  - **The wrapper:** `MainWindowController.viewDidLoad` wraps each split item's controller (favourites, list, detail) in a `TitleBarDragController`, whose view is a `TitleBarDragView` with the column pinned inside it.
+  - **The hit test:** `TitleBarDragView.hitTest` asks `super` first. When the point lies at or above the window's `contentLayoutRect.maxY` (`inStrip`), and the window is not full screen, it returns itself, so the click is the window's.
+  - **The click:** in the strip, `mouseDown` calls `window.performDrag(with:)` (through `moveWindow`); a double-click performs `TitleBarDoubleClick`.
+  - **Below the strip** (043535): the container is the hit only where no view of the column takes the click, such as an empty area SwiftUI doesn't hit-test. There `mouseDown` does nothing, and `mouseDownCanMoveWindow` is false, so only the title bar moves the window.
+  - **The double-click:** `TitleBarDoubleClick.current()` reads the global domain's `AppleActionOnDoubleClick` (Maximize, Fill, Minimize, None), then the older `AppleMiniaturizeOnDoubleClick`, else `systemDefault` (zoom).
+  - **Injected for tests:** the strip (`strip`), the action (`doubleClickAction`) and the move (`moveWindow`).
+  - **The title** (item `20261130022816`): the title label (AppKit's field until tour finding 55, the title toolbar item's since) sits in the title bar's own view, above the columns, so `TitleBarDragView` never sees their clicks. They took a click and never moved the window.
+  - **`TitleBarTitleDrag`:** a local mouse-down monitor, which `MainWindowToolbar.install` makes for the main window. In the strip, when the hit is outside the content view and is (or holds) a label showing the window's title, it drags or performs the double-click, and consumes the event.
+  - **Controls are safe:** a click inside a shown toolbar control is never the title's, so it goes on to AppKit: one of ours (`MainWindowToolbar.controlViews`: the filter), or any `NSControl` in the view the hit test answered with (`holdsControl`: AppKit's own buttons, Back and Forward since 160821).
+  - **Only controls in the window's tree count:** a control shown elsewhere (the toolbar's overflow menu) has another window's coordinates, so it takes no room.
+  - **Why the frames are checked:** under SDK 27 the hit test can answer with the glass container holding every item, the title among them. Without the check, Back and Forward's clicks became drags (160821).
+  - **Tests:** `TitleBarDragTests`, inside the sandbox: hit tests over a view tree with the strip injected, the double-click mapping, `holdsTitle`, and a point on a control inside a container holding the title (`isTitle`), a hidden control and one in another tree included, and on a button the container holds. `OutsideTitleBarDragWindowTests`, outside: real clicks through the app's queue in a key window, on the title, on the strip's edges, on the empty title bar past the filter (item 104323), a double-click on the title, Back and Forward (each click goes back or forward), and a click on the filter (it picks the segment).
+- **Headline link style** (v1.123.0): `HeadlineLink` (gone with the SwiftUI rows in macs-5), a plain button over the headline text with `.underline(hovering)` and `NSCursor.pointingHand` pushed on hover; no colour override.
+- **The Dock menu** (19 Nov, v1.139.0; `App/DockMenu.swift`): `AppDelegate.applicationDockMenu(_:)` asks `DockMenuOwner.menu()` for an `NSMenu` (`autoenablesItems = false`) each time. `WindowManager.recentConversations(limit:)` gathers every `.microAgent` session of each window's store, ordered by `lastActiveOnDisk ?? createdAt` when inactive and `lastActivity ?? createdAt` when live (ties by title), and takes five. Choosing one: `bringForward`, then `AppModel.startConversation` for an inactive one (falling back to `select` if it can't start), else `select`. New Scratch Agent uses `scratchModel` (the key window's model if it `canMakeScratch`, else any that can). Tests: `DockMenuTests`.
