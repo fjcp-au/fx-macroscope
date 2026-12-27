@@ -186,7 +186,7 @@ class TestMakeApp:
         return held
 
     @pytest.mark.parametrize(("argv", "config"), [([], "debug"), (["--release", "false"], "debug"),
-                                                  (["--release", "true"], "release")])
+                                                  (["--release", "true", "--local", "true"], "release")])
     def test_runs_exactly_make_app(self, runs: list[list[str]], slots: list[tuple[str, str]],
                                    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
                                    argv: list[str], config: str) -> None:

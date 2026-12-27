@@ -1,10 +1,12 @@
 # ---
-# description: "run `swift test` for fx-macroscope, on the host with no prompt (every run recorded in the audit trail), in the caller's own checkout (from MICA_CWD: the worktree it is in, or worktrees/<its name>/ when it works from worktrees/, else main; refused when none fits, never main by mistake; or `root`), with the workspace's standard SwiftPM flags (scratch tmp/swift-build, cache tmp/swift-cache, local manifest cache); run inside the sandbox, it adds --skip-update, so the dependencies resolve from the cached clones and Package.resolved, since the sandbox refuses an update. by default the tests that must run outside the sandbox (gated on FX_MACROSCOPE_OUTSIDE_TESTS --- real windows, PTYs, a TCP listener, an interactive zsh, ssh; the suites named Outside...) skip: use that for every targeted test run and the first half of the regression run. this tool never runs them: the outside suite runs only through the unsafe script swift-test-outside, which asks the human to approve every call. returns the exit code, every failing-test and compile-error line, then the tail of the output. before and after the run it looks for orphaned test helpers of this checkout's build (swiftpm-testing-helper, an .xctest, parent pid 1), names them, notes them in tmp/test-orphans.log and stops them. on the host it first claims a build-queue slot (size 1, a test run) for `item` (required, with its `priority`) from the build queue (build-queue, by its installed path) and frees it at the end, on a failure or a stop too (a stop ends swift test and everything it started first); a claim you already hold by hand is used and left held; when the claim waits, it runs nothing and exits 75 (run it again when mail says the slot is free); a failed claim runs nothing and exits 2. inside the sandbox it claims nothing: claim by hand."
+# description: "by default tests on GitHub (094501): finds or starts the ci.yml run, suite check, for the pushed commit (the inside and the outside suites and a debug build, every test live in the run), waits, and prints the end of a failure's log; refuses uncommitted or unpushed work, naming it, and a filter (it needs local true); exit 5 means the run is still going or was cancelled, so run the tool again; the item and priority are not needed then. with local true: run `swift test` for fx-macroscope, on the host with no prompt (every run recorded in the audit trail), in the caller's own checkout (from MICA_CWD: the worktree it is in, or worktrees/<its name>/ when it works from worktrees/, else main; refused when none fits, never main by mistake; or `root`), with the workspace's standard SwiftPM flags (scratch tmp/swift-build, cache tmp/swift-cache, local manifest cache); run inside the sandbox, it adds --skip-update, so the dependencies resolve from the cached clones and Package.resolved, since the sandbox refuses an update. by default the tests that must run outside the sandbox (gated on FX_MACROSCOPE_OUTSIDE_TESTS --- real windows, PTYs, a TCP listener, an interactive zsh, ssh; the suites named Outside...) skip: use that for every targeted test run and the first half of the regression run. this tool never runs them: the outside suite runs only through the unsafe script swift-test-outside, which asks the human to approve every call. returns the exit code, every failing-test and compile-error line, then the tail of the output. before and after the run it looks for orphaned test helpers of this checkout's build (swiftpm-testing-helper, an .xctest, parent pid 1), names them, notes them in tmp/test-orphans.log and stops them. on the host it first claims a build-queue slot (size 1, a test run) for `item` (required, with its `priority`) from the build queue (build-queue, by its installed path) and frees it at the end, on a failure or a stop too (a stop ends swift test and everything it started first); a claim you already hold by hand is used and left held; when the claim waits, it runs nothing and exits 75 (run it again when mail says the slot is free); a failed claim runs nothing and exits 2. inside the sandbox it claims nothing: claim by hand."
 # args:
 #   - name:        item
 #     arg-type:    string
-#     description: required, never a default --- the 6-digit backlog item id the run is for (several joined by commas with no spaces, e.g. 051737,091124), or none (a pin move; ranked high)
-#     required:    true
+#     description: with local true only (required then, never a default) --- the 6-digit backlog item id the run is for (several joined by commas with no spaces, e.g. 051737,091124), or none (a pin move; ranked high)
+#   - name:        local
+#     arg-type:    boolean
+#     description: true to test on this Mac, in a build-queue slot, as before (default false, which means GitHub)
 #   - name:        priority
 #     arg-type:    string
 #     description: "the item's priority: immediate, top, high, medium, low or none; needed with an item, ignored for none"
@@ -40,6 +42,7 @@ from pathlib         import Path
 from typing          import Self
 
 from _checkout   import CheckoutError, CheckoutRule
+from _github     import REFUSED_EXIT as GITHUB_REFUSED, GitHubRun
 from _build_slot import (TEST_SIZE, TIMED_OUT_CODE, BuildSlot, ItemID, NO_ITEM, NO_ITEM_RANK, Priority, add_slot_arguments, checked_priority,
                          run_build, signals_exit)
 
@@ -69,6 +72,8 @@ OUTSIDE_REFUSAL: str             = ("error: the outside suite is refused here: i
                                     "on the human's Mac, so it needs his approval each time; use the unsafe script "
                                     f"{OUTSIDE_VIA}, called with unsandboxed true")
 TAIL_LINES:      LineCount       = 150
+# ci.yml's suite that runs both test suites and a debug build
+GITHUB_SUITE:    str             = "check"
 FAILURE_MARKERS: set[str]        = {"✘", "error:"}
 # a substring, as make-app.py tests it, so a warning glued to other text still counts
 WARNING_MARKER:  str             = "warning:"
@@ -93,8 +98,11 @@ CHUNK_LOG:       str             = "tmp/swift-test-chunks.log"
 
 
 def main() -> int:
+    argv, local = split_local(sys.argv[1:])
+    if not local:
+        return github_run(argv)
     try:
-        run = SwiftTestRun.from_argv(sys.argv[1:], Path.cwd())
+        run = SwiftTestRun.from_argv(argv, Path.cwd())
     except CheckoutError as error:
         print(f"error: {error}")
         return 2
@@ -115,6 +123,34 @@ def main() -> int:
         with signals_exit():
             return run.execute(on_host=False)
     return run.to_slot().around(lambda: run.execute(on_host=True))
+
+
+def split_local(argv: list[str]) -> tuple[list[str], bool]:
+    """
+    The arguments without --local, and whether the run is on this Mac: local true, or the outside suite (which never runs on GitHub from here)
+    """
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--local", type=boolean_arg, default=False)
+    args, rest = parser.parse_known_args(argv)
+    return rest, args.local or "--outside" in rest
+
+
+def github_run(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="run fx-macroscope's swift tests on GitHub", allow_abbrev=False)
+    parser.add_argument("--filter",   default=None)
+    parser.add_argument("--root",     default=None)
+    parser.add_argument("--item",     default=None)
+    parser.add_argument("--priority", default=None)
+    args = parser.parse_args(argv)
+    if args.filter:
+        print("refused: filter needs local true: the GitHub run builds and tests everything")
+        return GITHUB_REFUSED
+    try:
+        root = CheckoutRule.from_environment(WORKSPACE_ROOT, args.root).to_root()
+    except CheckoutError as error:
+        print(f"error: {error}")
+        return GITHUB_REFUSED
+    return GitHubRun(root=root, suite=GITHUB_SUITE).execute()
 
 
 def boolean_arg(value: str) -> bool:

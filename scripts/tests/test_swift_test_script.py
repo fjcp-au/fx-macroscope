@@ -406,7 +406,7 @@ class TestRun:
 
         monkeypatch.setattr(script, "run_build", run)
         monkeypatch.setenv(script.OUTSIDE_VIA_VAR, script.OUTSIDE_VIA)
-        monkeypatch.setattr(sys, "argv", ["swift-test", "--filter", "OutsideShellRevealTests", "--outside", "true", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", "--filter", "OutsideShellRevealTests", "--outside", "true", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 1
         out = capsys.readouterr().out
         assert "--filter OutsideShellRevealTests" in out and "failures (1):\n✘ Test aFails() failed" in out
@@ -424,7 +424,7 @@ class TestRun:
 
         monkeypatch.setenv(script.OUTSIDE_TESTS_VAR, "1")
         monkeypatch.setattr(script, "run_build", run)
-        monkeypatch.setattr(sys, "argv", ["swift-test", *argv, *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *argv, *SLOT_ARGS, "--local", "true"])
         assert script.main() == 0
         assert "the outside tests skipped (swift-test-outside runs them, with the human's approval)" in capsys.readouterr().out
         assert sweeps == ["before this run (left by an earlier one)", "after this run (exit code 0)"]
@@ -432,7 +432,7 @@ class TestRun:
     def test_on_the_host_the_run_holds_a_build_slot(self, sweeps: list[str], slots: list[tuple[str, str]],
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(script, "run_build", lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, stdout=""))
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 0
         assert slots == [("051737", "top")]
 
@@ -441,7 +441,7 @@ class TestRun:
                                                             capsys: pytest.CaptureFixture[str]) -> None:
         monkeypatch.setattr(script, "is_sandboxed", lambda: True)
         monkeypatch.setattr(script, "run_build", lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, stdout=""))
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 0
         assert sweeps == [] and slots == []
         assert capsys.readouterr().out.startswith("build slot: none claimed inside the sandbox (claim by hand)\n")
@@ -454,7 +454,7 @@ class TestRun:
         monkeypatch.setattr(script, "is_sandboxed", lambda: True)
         monkeypatch.setattr(script, "run_build", run)
         monkeypatch.setenv(script.OUTSIDE_VIA_VAR, script.OUTSIDE_VIA)
-        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "true", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "true", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 2
         assert "the outside suite needs the host" in capsys.readouterr().out
         assert sweeps == []
@@ -470,7 +470,7 @@ class TestRun:
         if value is not None:
             monkeypatch.setenv(script.OUTSIDE_VIA_VAR, value)
         monkeypatch.setattr(script, "run_build", run)
-        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "true", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "true", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 2
         out = capsys.readouterr().out
         assert "swift-test-outside" in out and "the human" in out
@@ -489,7 +489,7 @@ class TestRun:
 
         monkeypatch.setenv(script.OUTSIDE_VIA_VAR, script.OUTSIDE_VIA)
         monkeypatch.setattr(script, "run_build", run)
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 0
 
     def test_the_tool_no_longer_offers_outside(self) -> None:
@@ -497,7 +497,7 @@ class TestRun:
         assert "name:        outside" not in header and "outside: true" not in header
 
     def test_outside_must_be_true_or_false(self, sweeps: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "yes", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", "--outside", "yes", *SLOT_ARGS, "--local", "true"])
         with pytest.raises(SystemExit):
             script.main()
         assert sweeps == []
@@ -516,7 +516,7 @@ class TestRun:
             raise SystemExit(143)
 
         monkeypatch.setattr(script, "run_build", run)
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         with pytest.raises(SystemExit):
             script.main()
         assert sweeps[-1] == "after this run (exit code none: stopped)"
@@ -525,7 +525,7 @@ class TestRun:
                                        capsys: pytest.CaptureFixture[str]) -> None:
         output = "\n".join(f"line {n}" for n in range(script.TAIL_LINES + 10))
         monkeypatch.setattr(script, "run_build", lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, stdout=output))
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 0
         out = capsys.readouterr().out
         assert f"(showing the last {script.TAIL_LINES} of {script.TAIL_LINES + 10} lines)" in out
@@ -538,13 +538,13 @@ class TestRun:
         (tmp_path / "Package.swift").unlink()
         monkeypatch.setattr(script, "checkout_of", lambda start: None)
         monkeypatch.setattr(script, "run_build", run)
-        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *SLOT_ARGS, "--local", "true"])
         assert script.main() == 2
         assert sweeps == []
 
     @pytest.mark.parametrize("argv", [["--filter", "--rm"], ["--filter=--rm"]])
     def test_refuses_a_flag_as_filter(self, argv: list[str], sweeps: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(sys, "argv", ["swift-test", *argv, *SLOT_ARGS])
+        monkeypatch.setattr(sys, "argv", ["swift-test", *argv, *SLOT_ARGS, "--local", "true"])
         with pytest.raises(SystemExit):
             script.main()
         assert sweeps == []

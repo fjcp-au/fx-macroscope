@@ -42,3 +42,20 @@
 
 - **`scripts/build-base`:** a whole number added to the commit count by `scripts/stamp-version`
 - **At the switch to a fresh history:** it is set to the old repo's commit count, so build numbers keep rising
+
+
+
+## The scripts' GitHub mode
+
+- **`swift-test`:** by default dispatches `ci.yml`, suite `check`, for the pushed commit, waits, and prints the end of a failure's log
+  - **no `item` or `priority` needed,** and no build slot
+  - **refuses** uncommitted or unpushed work, and a `filter` (the run builds and tests everything)
+  - **exit 5:** the run is still going or was cancelled: run the tool again
+  - **`local` true:** the run on this Mac, in a build-queue slot, as before; `swift-test-outside` is always on this Mac
+- **`make-app` with `release` true:** by default dispatches suite `release` on the release tag at `HEAD` (a `v*` tag already pushed), waits, downloads the app, and checks it
+  - **checks:** `codesign --verify --deep --strict`, and `Authority=FXMacroscope` for a release
+  - **result:** `tmp/FXMacroscope.app`; a running bundle is never replaced
+  - **`local` true:** builds the release on this Mac, as before; debug builds and previews are always on this Mac
+- **`make-app` with `run` RUN:** downloads a finished run's app the same way (a `check` run's debug app goes to `tmp/FXMacroscope-dev.app`)
+- **`.microspace/reported-scripts/_github.py`:** fx-scopekit's copy with only `REPO` changed, until `ci-run` replaces both; `scripts/tests/test_github_mode.py` compares them and skips where fx-scopekit is absent
+- **`gh` calls:** limited to dispatching and reading `ci.yml` runs of this repo, with no y/N
