@@ -61,9 +61,15 @@ jobs:
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
         run: |
           failed=0
+          # Tests the runner can't pass (no window server session: windows, clicks, pixels, web
+          # views). docs/testing.md lists each, and the Mac runs them; test_github_mode.py checks it.
+          skips=()
+          for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain aDoubleClickOnAContentDividerSharesEqually aDoubleClickOnAFavouriteAgentOpensItInANewWindow aDoubleClickOnTheNavigationDividerSharesItWithTheContent aLineRunsDownFavouritesEdge anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aRowColumnsDividerGrabsEvenlyOnBothSides aRunningCallTurnsItsSpinner aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast eachChipStateIsDrawnDistinctlyInLightAndDark eachColumnHasOneHeaderAtItsTop eachFormatArrivesAndIsDrawn followGoesBackToTheEnd theApprovalsSceneIsDrawn theContentColumnDividersGrabEvenlyOnBothSides theDividerStopsAtTheBanner theHeadersTakeTheColumnsCloseAndDrag theWholePaneFits whatCantBeShownSaysWhy; do
+            skips+=(--skip "$name")
+          done
           for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
             echo "::group::chunk $chunk"
-            swift test --scratch-path tmp/swift-build --filter "$chunk" || failed=1
+            swift test --scratch-path tmp/swift-build --filter "$chunk" "${skips[@]}" || failed=1
             echo "::endgroup::"
           done
           exit $failed

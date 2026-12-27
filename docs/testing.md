@@ -20,6 +20,12 @@
 - **`FX_MACROSCOPE_FRONT_TESTS`:** run by hand at a release
 - **`FX_MACROSCOPE_E2E`:** needs the real MICA
 - **A test the runner can't pass:** list it here, and run it on the Mac only
+- **Why these fail there:** the runner has no window server session for the app, so real windows, clicks, pixels and web views don't behave (run 52188298732, e76d952); a script test checks that `ci.yml` skips exactly the names below
+- **Viewer:** `aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain`, `anHtmlPageIsServedThroughTheSessionWithNothingElseInReach`, `aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt`, `eachFormatArrivesAndIsDrawn`, `whatCantBeShownSaysWhy`
+- **Dividers and columns:** `aDoubleClickOnAContentDividerSharesEqually`, `aDoubleClickOnTheNavigationDividerSharesItWithTheContent`, `aRowColumnsDividerGrabsEvenlyOnBothSides`, `theContentColumnDividersGrabEvenlyOnBothSides`, `theDividerStopsAtTheBanner`, `theWholePaneFits`
+- **Headers and clicks:** `eachColumnHasOneHeaderAtItsTop`, `theHeadersTakeTheColumnsCloseAndDrag`, `aDoubleClickOnAFavouriteAgentOpensItInANewWindow`, `aLineRunsDownFavouritesEdge`
+- **Pixels and layout:** `eachChipStateIsDrawnDistinctlyInLightAndDark`, `theApprovalsSceneIsDrawn`, `aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast`, `followGoesBackToTheEnd`
+- **Timing:** `aRunningCallTurnsItsSpinner`
 
 
 ## Signing

@@ -59,6 +59,17 @@ def test_ci_runs_the_chunks_swift_test_runs() -> None:
     assert chunks == swift_test.SUITE_CHUNKS
 
 
+def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
+    text   = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    line   = next(each for each in text.splitlines() if each.strip().startswith("for name in "))
+    names  = line.strip().removeprefix("for name in ").removesuffix("; do").split()
+    docs   = (ROOT / "docs" / "testing.md").read_text(encoding="utf-8")
+    listed = set(re.findall(r"`(\w+)`", docs.split("## Left off the runner")[1].split("## Signing")[0]))
+    assert names
+    assert set(names) <= listed
+    assert listed - set(names) <= {"FX_MACROSCOPE_FRONT_TESTS", "FX_MACROSCOPE_E2E"}
+
+
 class FakeRun:
     made: list[FakeRun] = []
 
