@@ -179,6 +179,13 @@ class TestMakeAppArguments:
         found = make_app.GitHubApp.from_argv(argv, root)
         assert found is not None and found.run_id == run_id and found.root == root
 
+    def test_a_checkout_that_fits_nothing_is_refused(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        monkeypatch.setattr(make_app, "WORKSPACE_ROOT", tmp_path)
+        monkeypatch.setenv("MICA_CWD", "/nowhere/at/all")
+        monkeypatch.setattr(sys, "argv", ["make-app", "--release", "true"])
+        assert make_app.main() == 2
+        assert "ERROR:" in capsys.readouterr().err
+
     def test_a_run_id_must_be_digits(self, root: Path) -> None:
         with pytest.raises(SystemExit):
             make_app.GitHubApp.from_argv(["--run", "abc"], root)

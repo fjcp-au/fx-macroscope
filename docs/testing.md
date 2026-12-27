@@ -58,4 +58,5 @@
   - **`local` true:** builds the release on this Mac, as before; debug builds and previews are always on this Mac
 - **`make-app` with `run` RUN:** downloads a finished run's app the same way (a `check` run's debug app goes to `tmp/FXMacroscope-dev.app`)
 - **`.microspace/reported-scripts/_github.py`:** fx-scopekit's copy with only `REPO` changed, until `ci-run` replaces both; `scripts/tests/test_github_mode.py` compares them and skips where fx-scopekit is absent
+- **No `--runner` flag** (094501 asks for one): `ci.yml` runs `swift test` itself, so nothing would use it
 - **`gh` calls:** limited to dispatching and reading `ci.yml` runs of this repo, with no y/N

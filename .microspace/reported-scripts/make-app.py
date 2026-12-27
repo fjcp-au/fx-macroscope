@@ -72,7 +72,12 @@ POLL:           Seconds         = 0.1
 
 
 def main() -> int:
-    if (github := GitHubApp.from_argv(sys.argv[1:], WORKSPACE_ROOT)) is not None:
+    try:
+        github = GitHubApp.from_argv(sys.argv[1:], WORKSPACE_ROOT)
+    except CheckoutError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 2
+    if github is not None:
         return github.execute()
     build = Build.from_argv(sys.argv[1:])
     try:
