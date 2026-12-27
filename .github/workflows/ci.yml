@@ -53,7 +53,8 @@ jobs:
 
       # In chunks by the suite's first letter, as `swift-test` does on the Mac (202904): one whole
       # run starves the run loop, and the tests that wait on it fail on their time limits. Every
-      # chunk runs, so the log shows each one; the step fails if any did.
+      # chunk runs, so the log shows each one; the step fails if any did. The list below must equal
+      # SUITE_CHUNKS in swift-test.py: scripts/tests/test_github_mode.py checks it.
       - name: Tests (the inside suite, and the outside suite switched on)
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'

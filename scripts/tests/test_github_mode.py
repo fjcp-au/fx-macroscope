@@ -6,6 +6,7 @@ and a release or a finished run's app is downloaded, checked and put where make-
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,6 +50,13 @@ def test_github_helper_is_scopekits_apart_from_the_repo() -> None:
     ours   = (REPORTED / "_github.py").read_text(encoding="utf-8")
     theirs = owner.read_text(encoding="utf-8").replace("fjcp-au/fx-scopekit", "fjcp-au/fx-macroscope")
     assert ours == theirs
+
+
+def test_ci_runs_the_chunks_swift_test_runs() -> None:
+    text   = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    line   = next(each for each in text.splitlines() if each.strip().startswith("for chunk in "))
+    chunks = re.findall(r"'([^']+)'", line)
+    assert chunks == swift_test.SUITE_CHUNKS
 
 
 class FakeRun:
