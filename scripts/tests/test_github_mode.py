@@ -70,6 +70,17 @@ def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
     assert listed - set(names) <= {"FX_MACROSCOPE_FRONT_TESTS", "FX_MACROSCOPE_E2E"}
 
 
+def test_each_skipped_name_matches_one_test_only() -> None:
+    text  = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    line  = next(each for each in text.splitlines() if each.strip().startswith("for name in "))
+    names = line.strip().removeprefix("for name in ").removesuffix("; do").split()
+    funcs = [each for path in (ROOT / "Tests").rglob("*.swift")
+             for each in re.findall(r"\bfunc (\w+)\(", path.read_text(encoding="utf-8"))]
+    assert '"$name\\\\("' in text
+    for name in names:
+        assert funcs.count(name) == 1, name
+
+
 class FakeRun:
     made: list[FakeRun] = []
 

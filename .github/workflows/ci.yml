@@ -65,7 +65,7 @@ jobs:
           # views). docs/testing.md lists each, and the Mac runs them; test_github_mode.py checks it.
           skips=()
           for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain aDoubleClickOnAContentDividerSharesEqually aDoubleClickOnAFavouriteAgentOpensItInANewWindow aDoubleClickOnTheNavigationDividerSharesItWithTheContent aLineRunsDownFavouritesEdge anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aRowColumnsDividerGrabsEvenlyOnBothSides aRunningCallTurnsItsSpinner aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast eachChipStateIsDrawnDistinctlyInLightAndDark eachColumnHasOneHeaderAtItsTop eachFormatArrivesAndIsDrawn followGoesBackToTheEnd theApprovalsSceneIsDrawn theContentColumnDividersGrabEvenlyOnBothSides theDividerStopsAtTheBanner theHeadersTakeTheColumnsCloseAndDrag theWholePaneFits whatCantBeShownSaysWhy; do
-            skips+=(--skip "$name")
+            skips+=(--skip "$name\\(")   # --skip is a regex: end at the bracket, so no longer name matches
           done
           for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
             echo "::group::chunk $chunk"
