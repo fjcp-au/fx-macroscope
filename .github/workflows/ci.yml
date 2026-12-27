@@ -41,16 +41,31 @@ jobs:
       - name: Turn on ssh to localhost
         run: |
           sudo systemsetup -setremotelogin on
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          chmod go-w ~          # sshd's StrictModes refuses a group-writable home
           test -f ~/.ssh/id_ed25519 || ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
           cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
-          chmod 600 ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys ~/.ssh/id_ed25519
           ssh-keyscan -H localhost >> ~/.ssh/known_hosts
+          # the same call the test makes, verbose, so a refusal says why in this log
+          ssh -v -o BatchMode=yes -o ConnectTimeout=10 localhost true 2>&1 | tail -40
 
+      # In chunks by the suite's first letter, as `swift-test` does on the Mac (202904): one whole
+      # run starves the run loop, and the tests that wait on it fail on their time limits. Every
+      # chunk runs, so the log shows each one; the step fails if any did.
       - name: Tests (the inside suite, and the outside suite switched on)
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
-        run: swift test --scratch-path tmp/swift-build
+        run: |
+          failed=0
+          for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
+            echo "::group::chunk $chunk"
+            swift test --scratch-path tmp/swift-build --filter "$chunk" || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
 
       - name: Build the debug app
         run: scripts/make-app debug

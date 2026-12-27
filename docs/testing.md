@@ -8,7 +8,9 @@
 
 - **Started by hand only** (`workflow_dispatch`), never on a push; label `xcode-27`, `DEVELOPER_DIR` pinned
 - **Input `suite`:** `check` (the default) or `release`
-- **`check`:** the inside suite, then ssh to localhost on, the outside suite (`FX_MACROSCOPE_OUTSIDE_TESTS=1`, `FX_MACROSCOPE_REQUIRE_SSH=1`), then `scripts/make-app debug`; the app goes up as a `ditto` zip, kept 7 days
+- **`check`:** ssh to localhost on (a verbose `ssh` check in the log), then both suites (`FX_MACROSCOPE_OUTSIDE_TESTS=1`, `FX_MACROSCOPE_REQUIRE_SSH=1`), then `scripts/make-app debug`; the app goes up as a `ditto` zip, kept 7 days
+- **The tests run in four chunks,** by the first letter of the suite (the same filters as `swift-test`'s `SUITE_CHUNKS`): one whole run starved the run loop and the first GitHub run (52184422323) failed tests on their time limits (224501)
+- **Every chunk runs,** so the log shows each one's result; the step fails if any chunk failed
 - **`release`:** on a tag `v*` only (a release run on another ref fails); the one job that names `environment: signing`; `scripts/make-app release`, zipped the same way
 - **The zip:** an artifact loses the executable bit, so the app is zipped with `ditto -c -k --keepParent`
 
