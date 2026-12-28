@@ -29,7 +29,12 @@ enum WorkCounts {
   /// Searches through the entries for a place notice's own place (`isPlaceUnderMessage`).
   static var placeSearches = 0
 
+  /// What each list pass saw change (`ListPassSnapshot`): a name for each cause, and how
+  /// often; a pass that saw nothing change counts as `none`.
+  static var passCauses: [String: Int] = [:]
+
   static func reset() {
+    passCauses = [:]
     placeSearches = 0
     callDetailReads = 0
     latestCallReads = 0

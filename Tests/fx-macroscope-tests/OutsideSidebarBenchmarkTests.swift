@@ -35,6 +35,8 @@ struct OutsideSidebarBenchmarkTests {
     /// Rows the list showed before the replay.
     var rows: Int
     var cpuSeconds: Double
+    /// What each pass saw change, by name.
+    var causes: [String: Int]
   }
 
   static func threadCPU() -> Double {
@@ -102,7 +104,8 @@ struct OutsideSidebarBenchmarkTests {
     return Result(
       listPasses: WorkCounts.listPasses, sidebarBuilds: WorkCounts.sidebarBuilds,
       rowLooksRead: WorkCounts.listRowLooksRead, rowsReloaded: WorkCounts.listRowsReloaded,
-      revisions: store.sidebarRevision - firstRevision, rows: rows, cpuSeconds: threadCPU() - start)
+      revisions: store.sidebarRevision - firstRevision, rows: rows, cpuSeconds: threadCPU() - start,
+      causes: WorkCounts.passCauses)
   }
 
   @Test func aReplayCountsTheSidebarsWork() async throws {
@@ -113,7 +116,8 @@ struct OutsideSidebarBenchmarkTests {
     print(
       "SidebarBenchmark listPasses=\(last.listPasses) sidebarBuilds=\(last.sidebarBuilds)"
         + " rowLooksRead=\(last.rowLooksRead) rowsReloaded=\(last.rowsReloaded)"
-        + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)")
+        + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)"
+        + " causes=\(last.causes.sorted { $0.key < $1.key })")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.listPasses > 0)
   }

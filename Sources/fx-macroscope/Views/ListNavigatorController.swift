@@ -221,6 +221,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     // Timed on a clock that stops while the Mac sleeps, so a pass spanning a sleep isn't logged as
     // minutes long (175721).
     let causes = passCauses()
+    for name in causes.isEmpty ? ["none"] : causes { WorkCounts.passCauses[name, default: 0] += 1 }
     let start = SuspendingClock.now
     let signpost = Responsiveness.signposter.beginInterval("list pass")
     defer { Responsiveness.signposter.endInterval("list pass", signpost) }
