@@ -6,7 +6,7 @@ name: ci
 #
 # Left off the runner: FX_MACROSCOPE_FRONT_TESTS (run at release by hand) and
 # FX_MACROSCOPE_E2E (needs the real MICA).
-run-name: ci [${{ inputs.suite }}]${{ inputs.filter != '' && format(' filter: {0}', inputs.filter) || '' }}
+run-name: "ci [${{ inputs.suite }}]${{ inputs.filter != '' && format(' filter: {0}', inputs.filter) || '' }}"
 
 on:
   workflow_dispatch:
