@@ -225,9 +225,16 @@ struct StaticSharedRowsTests {
     #expect(painted.spinnerTurns, "it turns on a layer of its own, never by drawing the row")
     let frame = try #require(painted.spinnerLayerFrame)
     #expect(frame == painted.drawnGlyphs.last?.frame)
-    let drawsBefore = StaticRowDraws.count(of: painted)
+    let angles = painted.spinnerAngles
+    #expect(angles.count == 8)
+    #expect(zip(angles, angles.dropFirst()).allSatisfy { $0 < $1 }, "clockwise in the flipped row: the angles rise")
+    // Turning leaves the row's bitmap and its drawing alone (the old timer invalidated it and
+    // asked for a draw on every step).
+    painted.needsDisplay = false
+    let contents = painted.layer?.contents as AnyObject?
     painted.updateSpinner()
-    #expect(StaticRowDraws.count(of: painted) == drawsBefore, "turning draws no row")
+    #expect(!painted.needsDisplay, "turning asks for no redraw")
+    #expect(painted.layer?.contents as AnyObject? === contents, "the row's bitmap is untouched")
     let other = laid(StaticSharedRows.chip(shell(), state: shellState()))
     #expect(!other.drawsSpinner)
     #expect(!other.spinnerTurns)

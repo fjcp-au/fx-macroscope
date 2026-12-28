@@ -454,6 +454,7 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   /// Core Animation runs it off the main thread. It stands still while the Mac's Reduce
   /// Motion is on (020349): the layer shows, with no animation.
   private var spinnerLayer: CALayer?
+  private var spinnerPaintKey: String?
   /// Whether it listens for Reduce Motion changing: while it draws a spinner in a window.
   private var watchesMotion = false
   nonisolated static let spinnerStepsPerTurn = 8
@@ -498,6 +499,12 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
     spinnerLayer?.animation(forKey: Self.spinnerAnimationKey) != nil
   }
 
+  /// The angles the spinner's animation steps through, in radians (for the tests).
+  var spinnerAngles: [Double] {
+    let turn = spinnerLayer?.animation(forKey: Self.spinnerAnimationKey) as? CAKeyframeAnimation
+    return (turn?.values as? [NSNumber])?.map(\.doubleValue) ?? []
+  }
+
   /// The spinner's layer, when the row has one (for the tests).
   var spinnerLayerFrame: CGRect? { spinnerLayer?.frame }
 
@@ -539,23 +546,29 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
     let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
     spin.contentsScale = scale
     let size = spec.rect.size
-    let picture = NSImage(size: size, flipped: true) { bounds in
-      TranscriptGlyph.spinner(step: 0).draw(in: bounds, color: spec.color)
-      return true
-    }
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      spin.contents = picture.layerContents(forContentsScale: scale)
+    // Drawn again only when its size, color, scale or appearance changed (layout runs on every resize).
+    let paintKey = "\(size.width)x\(size.height)@\(scale) \(spec.color) \(effectiveAppearance.name.rawValue)"
+    if paintKey != spinnerPaintKey || spin.contents == nil {
+      spinnerPaintKey = paintKey
+      let picture = NSImage(size: size, flipped: true) { bounds in
+        TranscriptGlyph.spinner(step: 0).draw(in: bounds, color: spec.color)
+        return true
+      }
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        spin.contents = picture.layerContents(forContentsScale: scale)
+      }
     }
     CATransaction.commit()
     if reducesMotion() {
       spin.removeAnimation(forKey: Self.spinnerAnimationKey)
     } else if spin.animation(forKey: Self.spinnerAnimationKey) == nil {
       // Discrete keyframes: the spokes jump an eighth of a turn at a time, never glide.
-      // A positive angle turns anticlockwise, unless the row's layer is flipped.
-      let sign: CGFloat = host.isGeometryFlipped ? 1 : -1
+      // Always clockwise: the row is flipped (`isFlipped` is fixed), the layer is placed by its
+      // flipped frame, and a positive angle turns clockwise in a flipped tree.
+      let sign = 1.0
       let steps = Self.spinnerStepsPerTurn
       let turn = CAKeyframeAnimation(keyPath: "transform.rotation.z")
-      turn.values = (0..<steps).map { NSNumber(value: Double(sign) * Double($0) * 2 * .pi / Double(steps)) }
+      turn.values = (0..<steps).map { NSNumber(value: sign * Double($0) * 2 * .pi / Double(steps)) }
       turn.calculationMode = .discrete
       turn.duration = Self.spinnerTurnDuration
       turn.repeatCount = .infinity
