@@ -226,6 +226,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     defer { Responsiveness.signposter.endInterval("list pass", signpost) }
     passCount += 1
     WorkCounts.listPasses += 1
+    watchActivity()
     // The rows are read untracked, and `sidebarRevision` is watched in their place (115939):
     // a change to a row field the sidebar doesn't show starts no pass.
     withObservationTracking {
@@ -237,6 +238,61 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     lastTrack = ContinuousClock.now
     lastPassCost = start.duration(to: SuspendingClock.now)
     passes.note(lastPassCost, at: start, causes: causes)
+  }
+
+  /// Whether the next change of a session's last output is awaited (`watchActivity`).
+  private var watchingActivity = false
+
+  /// A line of output moves a row's cog (`kick`), and nothing else of the row. The pass reads
+  /// last outputs unwatched, so this watches them apart, and each change redraws the Name
+  /// and State cells of the sessions' rows alone (140642), where a pass looked at every row.
+  private func watchActivity() {
+    guard !watchingActivity else { return }
+    watchingActivity = true
+    withObservationTracking {
+      _ = model.store.activityRevision
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.activityMoved() }
+    }
+  }
+
+  private func activityMoved() {
+    watchingActivity = false
+    // Watched again first, so a change while the rows are redrawn is not missed.
+    watchActivity()
+    let moved = model.store.takeActivityMoved()
+    guard !moved.isEmpty, outline.currentEditor() == nil else { return }
+    here { redrawActivity(of: moved) }
+  }
+
+  private func redrawActivity(of moved: Set<Session.ID>) {
+    var rows = IndexSet()
+    for row in 0..<outline.numberOfRows {
+      guard outline.rowView(atRow: row, makeIfNecessary: false) != nil, let node = node(atRow: row) else { continue }
+      let session: Session.ID?
+      switch node.item.kind {
+      case .session(let id): session = id
+      case .fileAgent(let place): session = model.liveAgent(of: place)?.id
+      default: session = nil
+      }
+      guard let session, moved.contains(session) else { continue }
+      WorkCounts.listRowLooksRead += 1
+      let shown = drawnRow(of: node.item)
+      if drawn[node.item.id] != shown {
+        drawn[node.item.id] = shown
+        rows.insert(row)
+      }
+    }
+    WorkCounts.listRowsReloaded += rows.count
+    redrawnRows = rows
+    let columns = IndexSet(
+      [ListColumn.name, .state].map { outline.column(withIdentifier: NSUserInterfaceItemIdentifier($0.rawValue)) }
+        .filter { $0 >= 0 })
+    guard !rows.isEmpty, !columns.isEmpty else { return }
+    applying = true
+    defer { applying = false }
+    outline.reloadData(forRowIndexes: rows, columnIndexes: columns)
+    applySelection(model.selectedRowIDs)
   }
 
   /// What this pass saw change since the last (175721): Observation's `onChange` doesn't say
@@ -451,6 +507,13 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     let role: String?
   }
 
+  private func drawnRow(of item: SidebarItem) -> DrawnRow {
+    DrawnRow(
+      look: model.listRowLook(of: item), state: model.listState(of: item.kind),
+      workingIn: model.listWorkingIn(of: item.kind), model: model.listModel(of: item.kind),
+      provider: model.listProvider(of: item.kind), role: model.listRole(of: item.kind))
+  }
+
   /// The rows to redraw: with `all`, every row; else those with a view (the only ones a
   /// reload reaches) whose cells would show something other than they last did. Notes what
   /// each row with a view now shows.
@@ -460,10 +523,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     for row in 0..<outline.numberOfRows {
       guard outline.rowView(atRow: row, makeIfNecessary: false) != nil, let node = node(atRow: row) else { continue }
       WorkCounts.listRowLooksRead += 1
-      let shown = DrawnRow(
-        look: model.listRowLook(of: node.item), state: model.listState(of: node.item.kind),
-        workingIn: model.listWorkingIn(of: node.item.kind), model: model.listModel(of: node.item.kind),
-        provider: model.listProvider(of: node.item.kind), role: model.listRole(of: node.item.kind))
+      let shown = drawnRow(of: node.item)
       now[node.item.id] = shown
       if drawn[node.item.id] != shown { changed.insert(row) }
     }

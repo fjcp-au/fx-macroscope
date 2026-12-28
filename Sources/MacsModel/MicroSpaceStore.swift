@@ -20,8 +20,16 @@ package final class SessionSelection {
 @Observable
 package final class ActivityClock {
   package fileprivate(set) var last: Date?
+  /// `last`, readable with no watching, for a pass that is told of a change another way
+  /// (`MicroSpaceStore.activityRevision`, 140642).
+  @ObservationIgnored fileprivate(set) var unwatched: Date?
 
   init() {}
+
+  fileprivate func set(_ date: Date?) {
+    unwatched = date
+    last = date
+  }
 }
 
 /// A count that moves when one session changes (103735), so a reader of that session wakes
@@ -67,6 +75,18 @@ package final class MicroSpaceStore {
   /// move (115939): a pass that reads the rows `untracked` watches this instead, so a change
   /// the sidebar doesn't show (a notification) starts no pass.
   package private(set) var sidebarRevision = 0
+
+  /// Goes up when a session's last output moves to a new step (140642). The list's pass reads
+  /// last outputs unwatched (`untracked`) and watches this apart, so a line of output redraws
+  /// that session's row alone (`takeActivityMoved`), not a pass over every row.
+  package private(set) var activityRevision = 0
+  @ObservationIgnored private var activityMoved: Set<Session.ID> = []
+
+  /// The sessions whose last output moved since the last call, and a fresh set.
+  package func takeActivityMoved() -> Set<Session.ID> {
+    defer { activityMoved = [] }
+    return activityMoved
+  }
 
   /// The first differing field of each bump of `sidebarRevision` by a row, counted for the
   /// minute's `sidebar bumps` log line (213029).
@@ -188,10 +208,13 @@ package final class MicroSpaceStore {
   /// The session's last output here; nil before any, or once it ends. Observed apart from
   /// `sessions` (115118).
   package func lastActivity(_ id: Session.ID) -> Date? {
-    if let clock = clocks[id] { return clock.last }
+    // Inside `untracked` the read watches nothing: the reader watches `activityRevision`.
+    if let clock = clocks[id] { return untrackedReads > 0 ? clock.unwatched : clock.last }
     // Making the clock here is safe in a getter: `clocks` is `@ObservationIgnored`, and
     // the reader then observes the new clock's `last`.
-    return session(id) == nil ? nil : clock(id).last
+    guard session(id) != nil else { return nil }
+    let made = clock(id)
+    return untrackedReads > 0 ? made.unwatched : made.last
   }
 
   /// Sessions that started waiting for the user while off screen; the Dock badge count.
@@ -846,7 +869,11 @@ package final class MicroSpaceStore {
     guard session(id) != nil else { return }
     let stamp = now()
     let clock = clock(id)
-    if clock.last.map({ step(of: $0) != step(of: stamp) }) ?? true { clock.last = stamp }
+    if clock.unwatched.map({ step(of: $0) != step(of: stamp) }) ?? true {
+      clock.set(stamp)
+      activityMoved.insert(id)
+      activityRevision += 1
+    }
     update(id) { Self.markRunningIfStarting(&$0) }
   }
 
@@ -865,7 +892,11 @@ package final class MicroSpaceStore {
 
   /// The session ended or restarts: it has no output here yet.
   private func clearActivity(_ id: Session.ID) {
-    if let clock = clocks[id], clock.last != nil { clock.last = nil }
+    if let clock = clocks[id], clock.unwatched != nil {
+      clock.set(nil)
+      activityMoved.insert(id)
+      activityRevision += 1
+    }
   }
 
   /// A blank title clears it, so the row falls back to its other names. A title is also

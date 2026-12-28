@@ -192,6 +192,39 @@ struct SidebarRebuildGapTests {
     #expect(list.redrawnRows == IndexSet(integer: secondRow), "the changed agent's row alone")
   }
 
+  /// 140642: a new step of an agent's output moves its cog and nothing else, so its row's Name
+  /// and State cells are redrawn, and no pass looks at the other rows.
+  @Test func aLineOfOutputRedrawsItsRowAloneAndStartsNoPass() async throws {
+    let model = model()
+    let list = list(model)
+    let microspace = try #require(model.store.microspaces.first)
+    let first = try #require(model.store.addSession(to: microspace.id, selecting: false)).id
+    let second = try #require(model.store.addSession(to: microspace.id, selecting: false)).id
+    for (id, stamp) in [(first, "2026-12-07-020000+0800"), (second, "2026-12-07-020100+0800")] {
+      model.store.markStarting(id)
+      model.store.recordConversation(id, conversation: stamp + "-agent", stamp: stamp)
+    }
+    // Running, with a first output: the one write that changes more than its time.
+    model.store.recordActivity(second)
+    model.setExpanded(model.treeKeys(down: microspace.id), true)
+    list.track()
+    await settleMainQueue()
+    let secondRow = try #require(row(of: second, in: list))
+    for index in 0..<list.outline.numberOfRows { _ = list.outline.rowView(atRow: index, makeIfNecessary: true) }
+    list.refresh()
+    list.refresh()
+    await settleMainQueue()
+    // The next step of the clock.
+    try await Task.sleep(for: .milliseconds(400))
+    let passes = list.passCount
+    WorkCounts.reset()
+    model.store.recordActivity(second)
+    await settleMainQueue()
+    #expect(list.redrawnRows == IndexSet(integer: secondRow), "the agent's row alone")
+    #expect(list.passCount == passes, "no pass over the rows")
+    #expect(WorkCounts.listRowLooksRead == 1)
+  }
+
   /// Polls `condition` every 20 ms until it holds or `limit` passes; whether it held.
   private func waitFor(within limit: Duration, _ condition: () -> Bool) async -> Bool {
     let end = ContinuousClock.now + limit

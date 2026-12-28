@@ -375,6 +375,30 @@ struct MicroSpaceStoreTests {
     #expect(store.lastActivity(i.id) == nil)
   }
 
+  /// 140642: each move of the clock to a new step is told once, by `activityRevision` and the
+  /// session's id; a read inside `untracked` sees the same time.
+  @Test func eachNewStepOfOutputIsToldOnce() throws {
+    clock.current = Date(timeIntervalSinceReferenceDate: 1000)
+    let clock = self.clock
+    let store = MicroSpaceStore(now: { clock.current }, activityStep: 1)
+    let a = store.openMicroSpace(at: wsA)
+    let i = try #require(store.addSession(to: a.id))
+    let other = try #require(store.addSession(to: a.id))
+    let before = store.activityRevision
+    store.recordActivity(i.id)
+    #expect(store.activityRevision == before + 1)
+    clock.advance(0.5)
+    store.recordActivity(i.id)
+    #expect(store.activityRevision == before + 1, "the same step tells nothing")
+    #expect(store.takeActivityMoved() == [i.id])
+    #expect(store.takeActivityMoved().isEmpty)
+    clock.advance(0.5)
+    store.recordActivity(i.id)
+    #expect(store.takeActivityMoved() == [i.id])
+    #expect(store.untracked { store.lastActivity(i.id) } == store.lastActivity(i.id))
+    #expect(store.untracked { store.lastActivity(other.id) } == nil)
+  }
+
   @Test func firstTitleEndsStarting() throws {
     let a = store.openMicroSpace(at: wsA)
     let i = try #require(store.addSession(to: a.id))
