@@ -1476,12 +1476,12 @@ extension StaticTranscriptController {
 
   private func callResult(forEntry entryID: Int) -> StaticSharedRows.CallResult {
     let result = StaticSharedRows.callResult(
-      transcript.callDetail(forEntry: entryID), rows: entryRows[entryID] ?? [])
+      transcript.callState(forEntry: entryID), rows: entryRows[entryID] ?? [])
     // The call waiting on the human's answer: the latest call, while an approval is open.
     var approving = false
     if case .approve? = transcript.gate { approving = true }
     return StaticSharedRows.waiting(
-      result, approving: approving, latestCall: transcript.latestCall?.entryID, entry: entryID)
+      result, approving: approving, latestCall: transcript.latestToolEntryID, entry: entryID)
   }
 
   /// A click on any entry picks it for the detail panel: nil without a pane to show it in, and
