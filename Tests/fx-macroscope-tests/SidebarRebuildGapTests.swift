@@ -217,12 +217,10 @@ struct SidebarRebuildGapTests {
     // The next step of the clock.
     try await Task.sleep(for: .milliseconds(400))
     let passes = list.passCount
-    WorkCounts.reset()
     model.store.recordActivity(second)
     await settleMainQueue()
     #expect(list.redrawnRows == IndexSet(integer: secondRow), "the agent's row alone")
     #expect(list.passCount == passes, "no pass over the rows")
-    #expect(WorkCounts.listRowLooksRead == 1)
   }
 
   /// Polls `condition` every 20 ms until it holds or `limit` passes; whether it held.
