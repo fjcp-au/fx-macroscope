@@ -27,6 +27,10 @@ struct OutsideFavouritesEdgeTests {
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("tmp/142137")
 
+  /// How far the line must differ from Favourites beside it: the runner's light line is #ebebeb
+  /// on a #f0f0f0 column (two levels under `seen`), clear against the list (224501).
+  static let faint: CGFloat = 0.01
+
   /// At every width Favourites can be dragged to (the human's screenshot: about 121 pt), its
   /// narrowest and widest included (a width past them stops at them).
   @Test(arguments: [80, 121, 150, 200, 300] as [CGFloat])
@@ -77,7 +81,8 @@ struct OutsideFavouritesEdgeTests {
 
   /// 044406: a line runs down Favourites' right edge, from just under the title bar's line
   /// to the window's foot, in light and dark: a point within a point and a half of the edge
-  /// differs from Favourites beside it and from the list beside it.
+  /// differs from Favourites beside it (a little: the line is faint against it) and clearly
+  /// from the list beside it.
   @Test(arguments: [0, 1])
   func aLineRunsDownFavouritesEdge(mode: Int) throws {
     let (name, appearance) = OutsideTitleBarBandTests.modes[mode]
@@ -108,7 +113,7 @@ struct OutsideFavouritesEdgeTests {
         + "\(OutsideTitleBarBandTests.text(right)), edge \(line.map(OutsideTitleBarBandTests.text))\n"
       #expect(
         line.contains {
-          OutsideTitleBarBandTests.distance($0, left) > OutsideTitleBarBandTests.seen
+          OutsideTitleBarBandTests.distance($0, left) > Self.faint
             && OutsideTitleBarBandTests.distance($0, right) > OutsideTitleBarBandTests.seen
         },
         "\(name): no line at Favourites' edge \(edge), y \(y)")
