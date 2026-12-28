@@ -126,13 +126,16 @@ struct OutsideToolCallsPaneTests {
     #expect(isAtTop(picked), "a picked call shows from its top")
 
     pane.toolCallsPick.entry = nil  // Follow
-    // Up to 10 s for the scroll to land: a slow runner needs more than a fixed 300 ms.
-    var latest = try #require(field(holding: "two line 200", in: hosting), "the latest call")
-    for _ in 0..<40 where !isAtEnd(latest) {
-      try await Task.sleep(for: .milliseconds(250))
+    // Up to 20 s for the latest call's field to come back and its scroll to land: Follow rebuilds the
+    // text view, and a slow runner (this test took 145 s in run 52218485485) needs more than a fixed wait.
+    var latest: NSTextView?
+    for _ in 0..<80 {
       hosting.layoutSubtreeIfNeeded()
-      latest = try #require(field(holding: "two line 200", in: hosting), "the latest call")
+      latest = field(holding: "two line 200", in: hosting)
+      if let latest, isAtEnd(latest) { break }
+      try await Task.sleep(for: .milliseconds(250))
     }
-    #expect(isAtEnd(latest), "Follow shows the latest call at its end")
+    let shown = try #require(latest, "the latest call")
+    #expect(isAtEnd(shown), "Follow shows the latest call at its end")
   }
 }

@@ -32,7 +32,8 @@
     - it read the tag (grey) at 4 pt in, where the code now draws the tag, not the cell fill
     - a failed call is a plain cell (its red cross is the only sign) and a clicked cell looks the same hovered
     - the test now counts red pixels in the mark's box, and expects a clicked cell to ignore hover
-  - **Run-loop suites alone:** `QuitAfterWaitTests` and `OutsideFavouriteClickTests` now run alone, after the four chunks; in run 52209599778 `QuitAfterWaitTests` passed (it hit its 2 minute limit beside other suites), so their timers starved
+  - **Follow test (run 52218485485, full run at 4869fd6):** the latest call's field was missing right after Follow, and the test took 145 s; it now polls up to 20 s for the field and its scroll, and `OutsideToolCallsPaneTests` joins the suites that run alone
+  - **Run-loop suites alone:** `QuitAfterWaitTests` and `OutsideFavouriteClickTests` (and later `OutsideToolCallsPaneTests`) now run alone, after the four chunks; in run 52209599778 `QuitAfterWaitTests` passed (it hit its 2 minute limit beside other suites), so their timers starved
   - **Run 52209599778, banner divider:** the saved picture shows the list beside the divider has striped rows (30 and 46); the divider (52) is within the test's tolerance of a 46 stripe; the test now looks at several heights
   - **Run 52209599778, the other tests:**
     - the double-click test posts its events from a timer; a slow runner ticked it late and the events were never dispatched, so the pump now runs until the last release is handled

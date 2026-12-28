@@ -114,7 +114,7 @@ jobs:
             exit $?
           fi
           # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
-          alone='QuitAfterWaitTests|OutsideFavouriteClickTests'
+          alone='QuitAfterWaitTests|OutsideFavouriteClickTests|OutsideToolCallsPaneTests'
           for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
             echo "::group::chunk $chunk"
             swift test --scratch-path tmp/swift-build --filter "$chunk" "${skips[@]}" --skip "$alone" || failed=1
