@@ -32,6 +32,8 @@ struct OutsideSidebarBenchmarkTests {
     var rowLooksRead: Int
     var rowsReloaded: Int
     var revisions: Int
+    /// Rows the list showed before the replay.
+    var rows: Int
     var cpuSeconds: Double
   }
 
@@ -47,12 +49,13 @@ struct OutsideSidebarBenchmarkTests {
   }
 
   static func run() async throws -> Result {
+    // A macrospace on disk with microspace `a` open: its agents are listed under it.
+    let (model, scratch) = try await RowMenuPlanTests.diskModel()
+    defer { _ = scratch }
     let manager = WindowManager(
       notifier: nil, factory: FakeSessionPaneFactory(), hosts: HostStore(fileURL: nil))
-    manager.settings = MacroSpaceSettings(defaults: UserDefaults(suiteName: "sidebar-bench-\(UUID())")!)
-    let model = manager.makeModel()
     let store = model.store
-    let space = store.openMicroSpace(at: URL(fileURLWithPath: "/tmp/sidebar-bench-\(UUID())"))
+    let space = try #require(store.microspaces.first)
     var ids: [Session.ID] = []
     for _ in 0..<agents {
       let session = try #require(store.addSession(to: space.id, selecting: false))
@@ -70,6 +73,12 @@ struct OutsideSidebarBenchmarkTests {
     window.orderFront(nil)
     defer { window.close() }
     list.track()
+    await settle()
+    // Rows only count once they have views: open every row and lay the outline out.
+    list.outline.expandItem(nil, expandChildren: true)
+    window.contentView?.layoutSubtreeIfNeeded()
+    list.outline.layoutSubtreeIfNeeded()
+    let rows = list.outline.numberOfRows
     await settle()
 
     let working = ids[0]
@@ -93,7 +102,7 @@ struct OutsideSidebarBenchmarkTests {
     return Result(
       listPasses: WorkCounts.listPasses, sidebarBuilds: WorkCounts.sidebarBuilds,
       rowLooksRead: WorkCounts.listRowLooksRead, rowsReloaded: WorkCounts.listRowsReloaded,
-      revisions: store.sidebarRevision - firstRevision, cpuSeconds: threadCPU() - start)
+      revisions: store.sidebarRevision - firstRevision, rows: rows, cpuSeconds: threadCPU() - start)
   }
 
   @Test func aReplayCountsTheSidebarsWork() async throws {
@@ -104,7 +113,7 @@ struct OutsideSidebarBenchmarkTests {
     print(
       "SidebarBenchmark listPasses=\(last.listPasses) sidebarBuilds=\(last.sidebarBuilds)"
         + " rowLooksRead=\(last.rowLooksRead) rowsReloaded=\(last.rowsReloaded)"
-        + " revisions=\(last.revisions) medianCPUSeconds=\(median)")
+        + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.listPasses > 0)
   }
