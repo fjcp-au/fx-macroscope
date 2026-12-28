@@ -96,11 +96,10 @@ struct OutsideReplayBenchmarkTests {
         + " medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.applyRuns > 0)
-    // M1: ended calls read `callResults`; only the one call with no result asks `callDetail`,
-    // once per pass each. The count is exact, so a fix that stops reading it, or a change that brings
-    // the scan back, fails here. `latestCallReads` is no longer counted (the code reads no
-    // `latestCall`): it stays so the baseline prints its figure.
-    // Two tool rows have no result: the replay's last call and the live one.
+    // M1: ended calls read `callResults`; the two tool rows with no result (the replay's last
+    // call and the live one) ask `callDetail`, once per pass each. The count is exact, so a fix
+    // that stops reading it, or a change that brings the scan back, fails here.
+    // `latestCallReads` stays so the baseline prints its figure; the code reads no `latestCall`.
     #expect(last.callDetailReads == 2 * last.applyRuns)
     #expect(last.latestCallReads == 0)
   }
