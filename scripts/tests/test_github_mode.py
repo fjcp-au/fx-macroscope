@@ -84,8 +84,8 @@ def test_each_skipped_name_matches_one_test_only() -> None:
 class FakeRun:
     made: list[FakeRun] = []
 
-    def __init__(self, root: Path, suite: str | None = None, tag: str | None = None) -> None:
-        self.root, self.suite, self.tag = root, suite, tag
+    def __init__(self, root: Path, suite: str | None = None, tag: str | None = None, filter: str | None = None) -> None:
+        self.root, self.suite, self.tag, self.filter = root, suite, tag, filter
         self.calls: list[tuple[str, ...]] = []
         FakeRun.made.append(self)
 
@@ -108,17 +108,45 @@ class TestSwiftTest:
         (tmp_path / "Package.swift").write_text("", encoding="utf-8")
         monkeypatch.setenv("MICA_CWD", str(tmp_path))
         monkeypatch.setattr(swift_test, "WORKSPACE_ROOT", tmp_path)
-        monkeypatch.setattr(swift_test, "GitHubRun", FakeRun)
+        monkeypatch.setattr(swift_test, "FilteredGitHubRun", FakeRun)
         monkeypatch.setattr(sys, "argv", ["swift-test"])
         assert swift_test.main() == 0
         assert (FakeRun.made[0].root, FakeRun.made[0].suite) == (tmp_path, "check")
 
-    def test_a_filter_is_refused_without_local(self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-        monkeypatch.setattr(swift_test, "GitHubRun", FakeRun)
-        monkeypatch.setattr(sys, "argv", ["swift-test", "--filter", "Foo"])
-        assert swift_test.main() == 2
-        assert "filter needs local true" in capsys.readouterr().out
-        assert not FakeRun.made
+    def test_a_filter_goes_to_the_github_run(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        (tmp_path / "Package.swift").write_text("", encoding="utf-8")
+        monkeypatch.setenv("MICA_CWD", str(tmp_path))
+        monkeypatch.setattr(swift_test, "WORKSPACE_ROOT", tmp_path)
+        monkeypatch.setattr(swift_test, "FilteredGitHubRun", FakeRun)
+        monkeypatch.setattr(sys, "argv", ["swift-test", "--filter", "Foo|Bar"])
+        assert swift_test.main() == 0
+        assert FakeRun.made[0].filter == "Foo|Bar"
+
+    def test_a_filtered_run_dispatches_the_filter_and_wants_only_filtered_runs(self, tmp_path: Path) -> None:
+        calls: list[list[str]] = []
+
+        def command(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        filtered = swift_test.FilteredGitHubRun(root=tmp_path, command=command, suite="check", filter="Foo|Bar")
+        filtered.gh("workflow", "run", "ci.yml", "--ref", "b", "-f", "suite=check")
+        filtered.gh("run", "list", "--limit", "5")
+        assert calls[0][:9] == ["gh", "workflow", "run", "ci.yml", "--ref", "b", "-f", "suite=check", "-f"]
+        assert calls[0][9] == "filter=Foo|Bar"
+        assert "filter=Foo|Bar" not in calls[1]
+        assert filtered.is_wanted({"displayTitle": "ci [check] filtered"})
+        assert not filtered.is_wanted({"displayTitle": "ci [check]"})
+        plain = swift_test.FilteredGitHubRun(root=tmp_path, command=command, suite="check")
+        assert plain.is_wanted({"displayTitle": "ci [check]"})
+        assert not plain.is_wanted({"displayTitle": "ci [check] filtered"})
+
+    def test_no_other_input_may_be_passed(self, tmp_path: Path) -> None:
+        from _github import RunRefused
+
+        run = swift_test.FilteredGitHubRun(root=tmp_path, command=lambda argv, cwd: subprocess.CompletedProcess(argv, 0, "", ""), filter="X")
+        with pytest.raises(RunRefused):
+            run.gh("workflow", "run", "ci.yml", "-f", "other=1")
 
     def test_a_checkout_that_fits_nothing_is_refused(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         monkeypatch.setattr(swift_test, "WORKSPACE_ROOT", tmp_path)

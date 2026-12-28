@@ -1,5 +1,5 @@
 # ---
-# description: "by default tests on GitHub (094501): finds or starts the ci.yml run, suite check, for the pushed commit (the inside and the outside suites and a debug build, every test live in the run), waits, and prints the end of a failure's log; refuses uncommitted or unpushed work, naming it, and a filter (it needs local true); exit 5 means the run is still going or was cancelled, so run the tool again; the item and priority are not needed then. with local true: run `swift test` for fx-macroscope, on the host with no prompt (every run recorded in the audit trail), in the caller's own checkout (from MICA_CWD: the worktree it is in, or worktrees/<its name>/ when it works from worktrees/, else main; refused when none fits, never main by mistake; or `root`), with the workspace's standard SwiftPM flags (scratch tmp/swift-build, cache tmp/swift-cache, local manifest cache); run inside the sandbox, it adds --skip-update, so the dependencies resolve from the cached clones and Package.resolved, since the sandbox refuses an update. by default the tests that must run outside the sandbox (gated on FX_MACROSCOPE_OUTSIDE_TESTS --- real windows, PTYs, a TCP listener, an interactive zsh, ssh; the suites named Outside...) skip: use that for every targeted test run and the first half of the regression run. this tool never runs them: the outside suite runs only through the unsafe script swift-test-outside, which asks the human to approve every call. returns the exit code, every failing-test and compile-error line, then the tail of the output. before and after the run it looks for orphaned test helpers of this checkout's build (swiftpm-testing-helper, an .xctest, parent pid 1), names them, notes them in tmp/test-orphans.log and stops them. on the host it first claims a build-queue slot (size 1, a test run) for `item` (required, with its `priority`) from the build queue (build-queue, by its installed path) and frees it at the end, on a failure or a stop too (a stop ends swift test and everything it started first); a claim you already hold by hand is used and left held; when the claim waits, it runs nothing and exits 75 (run it again when mail says the slot is free); a failed claim runs nothing and exits 2. inside the sandbox it claims nothing: claim by hand."
+# description: "by default tests on GitHub (094501): finds or starts the ci.yml run, suite check, for the pushed commit (the inside and the outside suites and a debug build, every test live in the run), waits, and prints the end of a failure's log; refuses uncommitted or unpushed work, naming it; a filter runs only the tests it names on GitHub (ci.yml's filter input, no app build); exit 5 means the run is still going or was cancelled, so run the tool again; the item and priority are not needed then. with local true: run `swift test` for fx-macroscope, on the host with no prompt (every run recorded in the audit trail), in the caller's own checkout (from MICA_CWD: the worktree it is in, or worktrees/<its name>/ when it works from worktrees/, else main; refused when none fits, never main by mistake; or `root`), with the workspace's standard SwiftPM flags (scratch tmp/swift-build, cache tmp/swift-cache, local manifest cache); run inside the sandbox, it adds --skip-update, so the dependencies resolve from the cached clones and Package.resolved, since the sandbox refuses an update. by default the tests that must run outside the sandbox (gated on FX_MACROSCOPE_OUTSIDE_TESTS --- real windows, PTYs, a TCP listener, an interactive zsh, ssh; the suites named Outside...) skip: use that for every targeted test run and the first half of the regression run. this tool never runs them: the outside suite runs only through the unsafe script swift-test-outside, which asks the human to approve every call. returns the exit code, every failing-test and compile-error line, then the tail of the output. before and after the run it looks for orphaned test helpers of this checkout's build (swiftpm-testing-helper, an .xctest, parent pid 1), names them, notes them in tmp/test-orphans.log and stops them. on the host it first claims a build-queue slot (size 1, a test run) for `item` (required, with its `priority`) from the build queue (build-queue, by its installed path) and frees it at the end, on a failure or a stop too (a stop ends swift test and everything it started first); a claim you already hold by hand is used and left held; when the claim waits, it runs nothing and exits 75 (run it again when mail says the slot is free); a failed claim runs nothing and exits 2. inside the sandbox it claims nothing: claim by hand."
 # args:
 #   - name:        item
 #     arg-type:    string
@@ -74,6 +74,8 @@ OUTSIDE_REFUSAL: str             = ("error: the outside suite is refused here: i
 TAIL_LINES:      LineCount       = 150
 # ci.yml's suite that runs both test suites and a debug build
 GITHUB_SUITE:    str             = "check"
+# the end of the title ci.yml gives a run with a filter
+FILTERED_MARK:   str             = " filtered"
 FAILURE_MARKERS: set[str]        = {"✘", "error:"}
 # a substring, as make-app.py tests it, so a warning glued to other text still counts
 WARNING_MARKER:  str             = "warning:"
@@ -142,15 +144,44 @@ def github_run(argv: list[str]) -> int:
     parser.add_argument("--item",     default=None)
     parser.add_argument("--priority", default=None)
     args = parser.parse_args(argv)
-    if args.filter:
-        print("refused: filter needs local true: the GitHub run builds and tests everything")
-        return GITHUB_REFUSED
     try:
         root = CheckoutRule.from_environment(WORKSPACE_ROOT, args.root).to_root()
     except CheckoutError as error:
         print(f"error: {error}")
         return GITHUB_REFUSED
-    return GitHubRun(root=root, suite=GITHUB_SUITE).execute()
+    return FilteredGitHubRun(root=root, suite=GITHUB_SUITE, filter=args.filter).execute()
+
+
+@dataclass(frozen=True)
+class FilteredGitHubRun(GitHubRun):
+    """
+    A GitHub run of only the tests a `swift test --filter` regex names: ci.yml's filter input, and a run titled ` filtered`
+    """
+
+    filter: str | None = None
+
+    def gh(self, *args: str, check: bool = True) -> str:
+        extra = ("-f", f"filter={self.filter}") if self.filter and args[:2] == ("workflow", "run") else ()
+        return super().gh(*args, *extra, check=check)
+
+    def to_checked(self, args: tuple[str, ...]) -> None:
+        super().to_checked(self.without_filter(args))
+
+    def is_wanted(self, run: dict[str, object]) -> bool:
+        filtered = str(run.get("displayTitle", "")).endswith(FILTERED_MARK)
+        return super().is_wanted(run) and filtered == bool(self.filter)
+
+    @staticmethod
+    def without_filter(args: tuple[str, ...]) -> tuple[str, ...]:
+        kept: list[str] = []
+        place = 0
+        while place < len(args):
+            if args[place] == "-f" and args[place + 1:place + 2] and args[place + 1].startswith("filter="):
+                place += 2
+                continue
+            kept.append(args[place])
+            place += 1
+        return tuple(kept)
 
 
 def boolean_arg(value: str) -> bool:

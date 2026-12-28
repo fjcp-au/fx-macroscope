@@ -6,7 +6,7 @@ name: ci
 #
 # Left off the runner: FX_MACROSCOPE_FRONT_TESTS (run at release by hand) and
 # FX_MACROSCOPE_E2E (needs the real MICA).
-run-name: ci [${{ inputs.suite }}]
+run-name: ci [${{ inputs.suite }}]${{ inputs.filter != '' && ' filtered' || '' }}
 
 on:
   workflow_dispatch:
@@ -16,9 +16,13 @@ on:
         type:        choice
         options:     [check, release]
         default:     check
+      filter:
+        description: Only the tests this `swift test --filter` regex names, with no app build (check only; empty runs everything)
+        type:        string
+        default:     ''
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.suite }}
+  group: ci-${{ github.ref }}-${{ inputs.suite }}-${{ inputs.filter != '' }}
   cancel-in-progress: true
 
 env:
@@ -96,6 +100,7 @@ jobs:
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
+          FILTER:                       ${{ inputs.filter }}
         run: |
           failed=0
           # Tests the runner can't pass, each with its cause in docs/testing.md; the Mac runs them.
@@ -104,6 +109,10 @@ jobs:
           for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt eachFormatArrivesAndIsDrawn whatCantBeShownSaysWhy; do
             skips+=(--skip "$name\\(")   # --skip is a regex: end at the bracket, so no longer name matches
           done
+          if [ -n "$FILTER" ]; then
+            swift test --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
+            exit $?
+          fi
           # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
           alone='QuitAfterWaitTests|OutsideFavouriteClickTests'
           for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
@@ -129,12 +138,15 @@ jobs:
           retention-days: 3
 
       - name: Build the debug app
+        if: inputs.filter == ''
         run: scripts/make-app debug
 
       - name: Zip the app
+        if: inputs.filter == ''
         run: ditto -c -k --keepParent tmp/FXMacroscope-dev.app tmp/FXMacroscope-dev.zip
 
-      - uses: actions/upload-artifact@v4
+      - if: inputs.filter == ''
+        uses: actions/upload-artifact@v4
         with:
           name:           FXMacroscope-dev
           path:           fx-macroscope/tmp/FXMacroscope-dev.zip
