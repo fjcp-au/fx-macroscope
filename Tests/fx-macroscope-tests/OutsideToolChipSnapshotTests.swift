@@ -70,6 +70,21 @@ struct OutsideToolChipSnapshotTests {
     return try #require(drawn.rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
   }
 
+  /// How many pixels of the result mark's box (14 x 14 at the width less 26, y 12) are red.
+  private func redPixels(_ drawn: (rep: NSBitmapImageRep, size: CGSize)) -> Int {
+    let scale = CGFloat(drawn.rep.pixelsWide) / drawn.size.width
+    var count = 0
+    for x in Int((width - 26) * scale)..<Int((width - 12) * scale) {
+      for y in Int(12 * scale)..<Int(26 * scale) {
+        guard let color = drawn.rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+        if color.redComponent > 0.6 && color.greenComponent < 0.4 && color.blueComponent < 0.4 {
+          count += 1
+        }
+      }
+    }
+    return count
+  }
+
   private func apart(_ one: NSColor, _ other: NSColor) -> CGFloat {
     max(
       abs(one.redComponent - other.redComponent), abs(one.greenComponent - other.greenComponent),
@@ -80,9 +95,11 @@ struct OutsideToolChipSnapshotTests {
     try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
     var pixels: [String: NSColor] = [:]
     var edges: [String: NSColor] = [:]
+    var reds: [String: Int] = [:]
     for mode in Self.modes {
       for entry in Self.states {
         let drawn = try draw(entry.line, entry.state, appearance: mode.appearance)
+        reds["\(entry.name)-\(mode.name)"] = redPixels(drawn)
         let png = try #require(drawn.rep.representation(using: .png, properties: [:]))
         try png.write(
           to: Self.directory.appendingPathComponent("\(entry.name)-\(mode.name).png"))
@@ -100,15 +117,15 @@ struct OutsideToolChipSnapshotTests {
       let normalEdge = try #require(edges["normal-\(mode.name)"])
       let selectedEdge = try #require(edges["selected-\(mode.name)"])
       #expect(apart(normalEdge, selectedEdge) > 0.02, "\(mode.name): selection shows")
+      // Clicked wins over hovered (`cellLook`): the selected cell looks the same hovered.
       #expect(
-        apart(try pixel("selected"), try pixel("selected-hovered")) > 0.01,
-        "\(mode.name): selected hover shows")
-      let failed = try pixel("failed")
-      #expect(failed.redComponent > failed.blueComponent, "\(mode.name): failed is red \(failed)")
-      // Redness is red over green: on dark's near-white tint the red channel is full either way.
-      let failedRed = failed.redComponent - failed.greenComponent
-      let normalRed = normal.redComponent - normal.greenComponent
-      #expect(failedRed > normalRed + 0.02, "\(mode.name): failed is redder \(failed) vs \(normal)")
+        apart(try pixel("selected"), try pixel("selected-hovered")) < 0.01,
+        "\(mode.name): clicked wins over hovered")
+      // A failed call is a plain cell: the red cross at its end is the only sign.
+      let failedReds = try #require(reds["failed-\(mode.name)"])
+      let normalReds = try #require(reds["normal-\(mode.name)"])
+      #expect(failedReds > 20, "\(mode.name): failed ends in a red cross, \(failedReds) red pixels")
+      #expect(normalReds == 0, "\(mode.name): a call that went through has no red, \(normalReds)")
     }
     // A cell is one dark grey in both appearances (`StaticTranscriptStyle.cellFill`).
     #expect(

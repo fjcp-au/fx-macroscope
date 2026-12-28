@@ -28,14 +28,16 @@
   - **Fixed in the test:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
   - **Why the screen mattered:** the runner has one "Apple Virtual" screen of 1024x768 at scale 1, with overlay scroll bars; tests make windows 1600 wide and a window is cut to the screen
   - **The 17 pt misses** (`theWholePaneFits`) passed in run 52202339081; whether the screen or the scroll bar setting fixed them is not known
-  - **Still failing in run 52202339081, cause not known:**
-    - `eachChipStateIsDrawnDistinctlyInLightAndDark`: every state reads one grey (0.63) in light and dark
-    - `theDividerStopsAtTheBanner`: the divider pixel equals the pixel 4 pt to its left
+  - **Run 52205864980, the chip test:** the picture the runner saved showed the cause; the test was stale, not the runner
+    - it read the tag (grey) at 4 pt in, where the code now draws the tag, not the cell fill
+    - a failed call is a plain cell (its red cross is the only sign) and a clicked cell looks the same hovered
+    - the test now counts red pixels in the mark's box, and expects a clicked cell to ignore hover
+  - **Still failing in run 52205864980, cause not known:**
+    - `theDividerStopsAtTheBanner`: the column left of the divider reads 46, not the 30 the test records, so it is within the test's tolerance of the divider (52)
     - `aLineRunsDownFavouritesEdge`: no line found at the edge
-    - `aDoubleClickOnAFavouriteAgentOpensItInANewWindow`: the double click is never seen
-    - `QuitAfterWaitTests.theFakeGetsItsReplyFromTheRunLoop`: hits its 2 minute limit, and the suite takes 418 s
-  - **Probably timing:** `WindowHarnessTests` `anEndingSessionThatEndsInTimeSaysNothingMore` and `aRestartHandsThePaneOverToTheReplacementWithoutEnding` failed, passed and failed again across runs
-  - **Next run:** the step "Keep the pictures the outside tests drew" uploads the saved chip and divider pictures as the artifact `test-pictures`, to show what the runner drew
+    - the next run uploads their pictures (artifact `test-pictures`)
+  - **Tried, for the two suites that pump the run loop by hand:** `QuitAfterWaitTests` (hit its 2 minute limit) and `OutsideFavouriteClickTests` (its posted clicks never finish) now run alone, after the four chunks; beside other suites their timers may starve
+  - **Probably timing:** the two `WindowHarnessTests` that failed in earlier runs passed in run 52205864980
 
 
 ## Signing
