@@ -40,25 +40,37 @@ struct ListTickTests {
 
   @Test func aTickMovesTimeOnlyWhenALabelIsDue() {
     let tick = ListTick(shows: { true })
-    tick.expectChange(in: 3600)
+    tick.expectChange(at: Date().addingTimeInterval(3600))
     let start = tick.now
     Thread.sleep(forTimeInterval: 0.01)
     tick.fire()
     #expect(tick.now == start, "no label is due yet, so no cell redraws")
-    tick.expectChange(in: 0)
+    tick.expectChange(at: Date())
     Thread.sleep(forTimeInterval: 0.01)
     tick.fire()
     #expect(tick.now > start, "a label is due")
     let moved = tick.now
-    tick.expectChange(in: 3600)
+    tick.expectChange(at: Date().addingTimeInterval(3600))
     Thread.sleep(forTimeInterval: 0.01)
     tick.fire()
     #expect(tick.now == moved, "the due time was cleared when it moved, and set again")
   }
 
+  @Test func aLabelDueBySomeoneElsesStaleClockMovesTheNextTick() {
+    let tick = ListTick(shows: { true })
+    tick.expectChange(at: Date().addingTimeInterval(3600))
+    // A cell drawn with a `now` 40 minutes old, its label due 30 s after that `now`.
+    let stale = Date().addingTimeInterval(-40 * 60)
+    tick.expectChange(at: stale.addingTimeInterval(30))
+    let start = tick.now
+    Thread.sleep(forTimeInterval: 0.01)
+    tick.fire()
+    #expect(tick.now > start, "a moment already past is due at once")
+  }
+
   @Test func aCellNeedingEveryTickGetsIt() {
     let tick = ListTick(shows: { true })
-    tick.expectChange(in: 3600)
+    tick.expectChange(at: Date().addingTimeInterval(3600))
     tick.expectEveryTick()
     let start = tick.now
     Thread.sleep(forTimeInterval: 0.01)

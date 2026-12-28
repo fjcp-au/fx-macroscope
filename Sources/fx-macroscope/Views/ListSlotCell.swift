@@ -55,7 +55,8 @@ struct ListSlotCell: View {
 
   /// Tells the clock when this label next reads differently, so it moves `now` then (140642).
   private static func expectLabelChange(of date: Date, at now: Date) {
-    ListTick.shared.expectChange(in: ListTick.secondsUntilLabelChanges(of: date, at: now))
+    ListTick.shared.expectChange(
+      at: now.addingTimeInterval(ListTick.secondsUntilLabelChanges(of: date, at: now)))
   }
 
   /// What an agent's cell shows that depends on `now`: its last activity's label, and, when

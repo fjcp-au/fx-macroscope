@@ -59,9 +59,10 @@ final class ListTick {
     if showing && due { move() }
   }
 
-  /// A cell shows a time label that next changes in `seconds` (`secondsUntilLabelChanges`).
-  func expectChange(in seconds: TimeInterval) {
-    let at = Date().addingTimeInterval(seconds)
+  /// A cell shows a time label that next changes at `at`, an absolute moment (the `now` the
+  /// cell drew with, plus `secondsUntilLabelChanges`): `now` may be old, so a moment already
+  /// past makes the next tick move it.
+  func expectChange(at: Date) {
     changeAt = min(changeAt ?? at, at)
   }
 
