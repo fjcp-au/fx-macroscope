@@ -451,8 +451,9 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   /// The spinner (`svg:77-86`) lives on a layer of its own over the row's bitmap, so its
   /// turning never draws the row again (140642). The layer holds the spinner at rest; a
   /// keyframe animation turns it an eighth of a turn at a time, eight steps a second, and
-  /// Core Animation runs it off the main thread. It stands still while the Mac's Reduce
-  /// Motion is on (020349): the layer shows, with no animation.
+  /// Core Animation runs it off the main thread. While the Mac's Reduce Motion is on it
+  /// still turns, slowly (020349, the human's word of 2026-12-29): a call that is working
+  /// must still look so.
   private var spinnerLayer: CALayer?
   private var spinnerPaintKey: String?
   /// Whether it listens for Reduce Motion changing: while it draws a spinner in a window.
@@ -460,6 +461,8 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   nonisolated static let spinnerStepsPerTurn = 8
   /// One turn takes this long, so each step lasts an eighth of it.
   nonisolated static let spinnerTurnDuration: TimeInterval = 1
+  /// One turn under Reduce Motion: a step every half second.
+  nonisolated static let spinnerSlowTurnDuration: TimeInterval = 4
   private nonisolated static let spinnerAnimationKey = "spinner"
   /// Whether the Mac's Reduce Motion is on (a seam for the tests).
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -499,6 +502,11 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
     spinnerLayer?.animation(forKey: Self.spinnerAnimationKey) != nil
   }
 
+  /// How long one turn of the spinner's animation takes (for the tests).
+  var spinnerTurnSeconds: TimeInterval? {
+    spinnerLayer?.animation(forKey: Self.spinnerAnimationKey)?.duration
+  }
+
   /// The angles the spinner's animation steps through, in radians (for the tests).
   var spinnerAngles: [Double] {
     let turn = spinnerLayer?.animation(forKey: Self.spinnerAnimationKey) as? CAKeyframeAnimation
@@ -516,9 +524,9 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
     return nil
   }
 
-  /// Puts the spinner on its own layer over the row, and turns it while Reduce Motion is
-  /// off; with the setting on, it stands still. While a spinner shows in a window, it
-  /// listens for Reduce Motion changing.
+  /// Puts the spinner on its own layer over the row and turns it: at one turn a second, or
+  /// slowly while Reduce Motion is on. While a spinner shows in a window, it listens for
+  /// Reduce Motion changing.
   func updateSpinner() {
     let shows = window != nil && drawsSpinner
     let center = NSWorkspace.shared.notificationCenter
@@ -559,9 +567,8 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
       }
     }
     CATransaction.commit()
-    if reducesMotion() {
-      spin.removeAnimation(forKey: Self.spinnerAnimationKey)
-    } else if spin.animation(forKey: Self.spinnerAnimationKey) == nil {
+    let duration = reducesMotion() ? Self.spinnerSlowTurnDuration : Self.spinnerTurnDuration
+    if spin.animation(forKey: Self.spinnerAnimationKey)?.duration != duration {
       // Discrete keyframes: the spokes jump an eighth of a turn at a time, never glide.
       // Always clockwise: the row is flipped (`isFlipped` is fixed), the layer is placed by its
       // flipped frame, and a positive angle turns clockwise in a flipped tree.
@@ -570,7 +577,7 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
       let turn = CAKeyframeAnimation(keyPath: "transform.rotation.z")
       turn.values = (0..<steps).map { NSNumber(value: sign * Double($0) * 2 * .pi / Double(steps)) }
       turn.calculationMode = .discrete
-      turn.duration = Self.spinnerTurnDuration
+      turn.duration = duration
       turn.repeatCount = .infinity
       turn.isRemovedOnCompletion = false
       spin.add(turn, forKey: Self.spinnerAnimationKey)

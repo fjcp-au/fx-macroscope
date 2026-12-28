@@ -241,20 +241,22 @@ struct StaticSharedRowsTests {
     #expect(other.spinnerLayerFrame == nil)
   }
 
-  /// The design: the spinner stands still while the Mac's Reduce Motion is on (020349).
-  @Test func aSpinnerStandsStillUnderReduceMotion() {
+  /// The human's word (2026-12-29): the spinner still turns while the Mac's Reduce Motion is
+  /// on, but slowly (020349).
+  @Test func aSpinnerTurnsSlowlyUnderReduceMotion() {
     let painted = laid(StaticSharedRows.chip(shell(), state: shellState(.running)))
     painted.reducesMotion = { true }
     painted.updateSpinner()
-    #expect(!painted.spinnerTurns, "no animation under Reduce Motion")
-    #expect(painted.spinnerLayerFrame != nil, "the mark still shows, still")
-    #expect(painted.drawnGlyphs.last?.glyph == .spinner(step: 0))
+    #expect(painted.spinnerTurns, "it still turns under Reduce Motion")
+    #expect(painted.spinnerTurnSeconds == StaticPaintedRow.spinnerSlowTurnDuration)
+    #expect(painted.spinnerAngles.count == 8, "in the same eighth-turn steps")
     painted.reducesMotion = { false }
     painted.updateSpinner()
-    #expect(painted.spinnerTurns, "it turns again once Reduce Motion is off")
+    #expect(painted.spinnerTurnSeconds == StaticPaintedRow.spinnerTurnDuration, "at its own pace once Reduce Motion is off")
     painted.reducesMotion = { true }
     painted.updateSpinner()
-    #expect(!painted.spinnerTurns, "and stops again")
+    #expect(painted.spinnerTurnSeconds == StaticPaintedRow.spinnerSlowTurnDuration, "and slow again")
+    #expect(StaticPaintedRow.spinnerSlowTurnDuration > StaticPaintedRow.spinnerTurnDuration)
   }
 
   @Test func anUnsandboxedCallWearsTheBadgeOnItsIcon() {
