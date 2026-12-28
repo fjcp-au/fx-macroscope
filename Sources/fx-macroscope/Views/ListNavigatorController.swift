@@ -507,7 +507,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     let role: String?
   }
 
-  private func drawnRow(of item: SidebarItem) -> DrawnRow {
+  private func drawnRow(of item: AppModel.SidebarItem) -> DrawnRow {
     DrawnRow(
       look: model.listRowLook(of: item), state: model.listState(of: item.kind),
       workingIn: model.listWorkingIn(of: item.kind), model: model.listModel(of: item.kind),
