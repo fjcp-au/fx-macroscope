@@ -321,8 +321,9 @@ package final class ShellTerminal {
   private var views: [ShellTerminalView] = []
   /// The Mac's view that sizes the terminal while the Mac controls it: the one that last
   /// took control, else the first on screen (the first window to show the shell, macs-21).
-  /// It keeps sizing while it exists, shown or not; once it goes (its window closed), the
-  /// next view on screen takes over.
+  /// It keeps sizing while it exists; once it goes (its window closed, or its view dropped
+  /// because no host of it showed the shell, 225958), the next view on screen takes over
+  /// and may send a resize to the harness. A rebuilt view sizes only once on screen.
   private weak var owner: ShellTerminalView?
   /// A row asked for a command before a view of it was shown (a tab switch): the next
   /// view scrolls there.
@@ -460,6 +461,9 @@ package final class ShellTerminal {
     view.attach()
     return view
   }
+
+  /// The window's view if it has one; never makes one (a hidden host uses it, 225958).
+  package func hostedView(in window: UUID) -> ShellTerminalView? { hosted[window] }
 
   private var hosted: [UUID: ShellTerminalView] = [:]
 

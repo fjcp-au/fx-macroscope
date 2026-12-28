@@ -27,12 +27,15 @@ struct ShellTerminalHost: NSViewRepresentable {
 
   func makeNSView(context: Context) -> NSView {
     let container = NSView()
-    claim(into: container, shown: context.environment.paneShown, fresh: true)
+    let shown = context.environment.paneShown
+    Shown.set(container, terminal: terminal, window: window, shown: shown)
+    claim(into: container, shown: shown, fresh: true)
     return container
   }
 
   func updateNSView(_ nsView: NSView, context: Context) {
     let shown = context.environment.paneShown
+    Shown.set(nsView, terminal: terminal, window: window, shown: shown)
     claim(into: nsView, shown: shown, fresh: false)
     // A host that stops showing lets the refused ones have the view.
     if !shown, let view = nsView.subviews.first { Refused.retry(view, yielding: nsView) }
@@ -40,6 +43,7 @@ struct ShellTerminalHost: NSViewRepresentable {
 
   static func dismantleNSView(_ nsView: NSView, coordinator: ()) {
     Refused.forget(nsView)
+    Shown.remove(nsView)
     // Only what is still here: a view another host has taken stays with it.
     let held = nsView.subviews
     for view in held { MemoryLog.shared.remove(view, why: "dismantled") }
@@ -47,7 +51,17 @@ struct ShellTerminalHost: NSViewRepresentable {
   }
 
   private func claim(into container: NSView, shown: Bool, fresh: Bool, yielding: NSView? = nil) {
-    let view = terminal.hostView(in: window).view
+    // Only a shown host makes the view; a hidden one takes what is there, or nothing, so a
+    // view dropped for want of a shown host is not made again (225958).
+    let hosted: ShellTerminalView
+    if shown {
+      hosted = terminal.hostView(in: window)
+    } else if let existing = terminal.hostedView(in: window) {
+      hosted = existing
+    } else {
+      return
+    }
+    let view = hosted.view
     guard view.superview !== container else { return }
     let holder = view.superview
     let holderShowing = holder.map { $0 !== yielding && Self.isShowing($0) } ?? false
@@ -81,6 +95,69 @@ struct ShellTerminalHost: NSViewRepresentable {
   /// the newer one just took.
   static func isShowing(_ container: NSView) -> Bool {
     !container.isHiddenOrHasHiddenAncestor && (container.window != nil || container.superview == nil)
+  }
+
+  /// Each host's `paneShown`, per shell and window (225958). Hidden panes stay mounted and
+  /// faded, so a holder in one still passes `isShowing`; `paneShown` is what says no one
+  /// looks. When every host of a shell in a window is hidden or gone, the window's view of
+  /// it is dropped, on the next main-queue turn (a hide then a show at once drops nothing).
+  /// The view is rebuilt from the shell's replay log when a shown host asks.
+  @MainActor
+  enum Shown {
+    private final class Entry {
+      weak var container: NSView?
+      weak var terminal: ShellTerminal?
+      let window: UUID
+      var shown: Bool
+      init(container: NSView, terminal: ShellTerminal, window: UUID, shown: Bool) {
+        self.container = container
+        self.terminal = terminal
+        self.window = window
+        self.shown = shown
+      }
+    }
+    private static var entries: [ObjectIdentifier: Entry] = [:]
+
+    static func set(_ container: NSView, terminal: ShellTerminal, window: UUID, shown: Bool) {
+      let key = ObjectIdentifier(container)
+      if let entry = entries[key], entry.container === container {
+        entry.shown = shown
+      } else {
+        entries[key] = Entry(container: container, terminal: terminal, window: window, shown: shown)
+      }
+      if !shown { scheduleCheck(terminal, window) }
+    }
+
+    static func remove(_ container: NSView) {
+      guard let entry = entries.removeValue(forKey: ObjectIdentifier(container)) else { return }
+      if let terminal = entry.terminal { scheduleCheck(terminal, entry.window) }
+    }
+
+    /// Whether any live host of `terminal` in `window` is shown.
+    static func anyShown(_ terminal: ShellTerminal, in window: UUID) -> Bool {
+      entries.values.contains {
+        $0.container != nil && $0.terminal === terminal && $0.window == window && $0.shown
+      }
+    }
+
+    private static func scheduleCheck(_ terminal: ShellTerminal, _ window: UUID) {
+      DispatchQueue.main.async { [weak terminal] in
+        MainActor.assumeIsolated {
+          guard let terminal else { return }
+          release(terminal, in: window)
+        }
+      }
+    }
+
+    /// Drops the window's view of the shell when no host of it shows.
+    static func release(_ terminal: ShellTerminal, in window: UUID) {
+      entries = entries.filter { $0.value.container != nil }
+      guard !anyShown(terminal, in: window), let view = terminal.hostedView(in: window) else {
+        return
+      }
+      Refused.clear(view.view)
+      terminal.dropHostView(in: window)
+    }
   }
 
   /// The refused hosts of `view`, for tests.
@@ -119,6 +196,9 @@ struct ShellTerminalHost: NSViewRepresentable {
     static func count(_ view: NSView) -> Int {
       (entries[ObjectIdentifier(view)] ?? []).filter { $0.container != nil }.count
     }
+
+    /// The view is dropped: its refused hosts ask again only for a view a shown host makes.
+    static func clear(_ view: NSView) { entries[ObjectIdentifier(view)] = nil }
 
     /// This host took the view, or is going.
     static func forget(_ container: NSView) {
