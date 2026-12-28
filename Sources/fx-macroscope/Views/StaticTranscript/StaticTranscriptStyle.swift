@@ -448,15 +448,18 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   private let layoutItems: Layout
   private var items: [Item] = []
   let image = StaticRowImage()
-  /// The spinner's step (0 to 7) while a running mark turns: an eighth of a turn every
-  /// `spinnerInterval`; it stands still at its step while the Mac's Reduce Motion is on
-  /// (020349, `svg:77-86`). Only a row that draws a spinner in a window keeps a timer, and
-  /// only while Reduce Motion is off.
-  private(set) var spinnerStep = 0
-  private var spinnerTimer: Timer?
+  /// The spinner (`svg:77-86`) lives on a layer of its own over the row's bitmap, so its
+  /// turning never draws the row again (140642). The layer holds the spinner at rest; a
+  /// keyframe animation turns it an eighth of a turn at a time, eight steps a second, and
+  /// Core Animation runs it off the main thread. It stands still while the Mac's Reduce
+  /// Motion is on (020349): the layer shows, with no animation.
+  private var spinnerLayer: CALayer?
   /// Whether it listens for Reduce Motion changing: while it draws a spinner in a window.
   private var watchesMotion = false
-  nonisolated static let spinnerInterval: TimeInterval = 0.125
+  nonisolated static let spinnerStepsPerTurn = 8
+  /// One turn takes this long, so each step lasts an eighth of it.
+  nonisolated static let spinnerTurnDuration: TimeInterval = 1
+  private nonisolated static let spinnerAnimationKey = "spinner"
   /// Whether the Mac's Reduce Motion is on (a seam for the tests).
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -490,12 +493,26 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
     items.contains { if case .glyph(.spinner, _, _) = $0 { true } else { false } }
   }
 
-  /// Whether the spinner's timer runs (for the tests).
-  var spinnerTurns: Bool { spinnerTimer != nil }
+  /// Whether the spinner's layer is turning (for the tests).
+  var spinnerTurns: Bool {
+    spinnerLayer?.animation(forKey: Self.spinnerAnimationKey) != nil
+  }
 
-  /// Starts the spinner's timer while it draws one in a window and Reduce Motion is off;
-  /// stops it otherwise. While a spinner shows, it listens for Reduce Motion changing.
-  private func updateSpinner() {
+  /// The spinner's layer, when the row has one (for the tests).
+  var spinnerLayerFrame: CGRect? { spinnerLayer?.frame }
+
+  /// The spinner's frame and color at the last layout.
+  private var spinnerSpec: (rect: CGRect, color: NSColor)? {
+    for item in items {
+      if case .glyph(.spinner, let rect, let color) = item { return (rect, color) }
+    }
+    return nil
+  }
+
+  /// Puts the spinner on its own layer over the row, and turns it while Reduce Motion is
+  /// off; with the setting on, it stands still. While a spinner shows in a window, it
+  /// listens for Reduce Motion changing.
+  func updateSpinner() {
     let shows = window != nil && drawsSpinner
     let center = NSWorkspace.shared.notificationCenter
     if shows, !watchesMotion {
@@ -508,36 +525,51 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
         self, name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
       watchesMotion = false
     }
-    let turns = shows && !reducesMotion()
-    if turns, spinnerTimer == nil {
-      // The timer is invalidated outside the main-actor closure: it isn't Sendable, so it
-      // can't be sent into one.
-      let timer = Timer(timeInterval: Self.spinnerInterval, repeats: true) { [weak self] timer in
-        guard let self else { return timer.invalidate() }
-        MainActor.assumeIsolated { self.stepSpinner() }
-      }
-      RunLoop.main.add(timer, forMode: .common)
-      spinnerTimer = timer
-    } else if !turns, let timer = spinnerTimer {
-      timer.invalidate()
-      spinnerTimer = nil
+    guard let spec = spinnerSpec, let host = layer else {
+      spinnerLayer?.removeFromSuperlayer()
+      spinnerLayer = nil
+      return
+    }
+    let spin = spinnerLayer ?? CALayer()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    if spin.superlayer !== host { host.addSublayer(spin) }
+    spinnerLayer = spin
+    spin.frame = spec.rect
+    let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+    spin.contentsScale = scale
+    let size = spec.rect.size
+    let picture = NSImage(size: size, flipped: true) { bounds in
+      TranscriptGlyph.spinner(step: 0).draw(in: bounds, color: spec.color)
+      return true
+    }
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      spin.contents = picture.layerContents(forContentsScale: scale)
+    }
+    CATransaction.commit()
+    if reducesMotion() {
+      spin.removeAnimation(forKey: Self.spinnerAnimationKey)
+    } else if spin.animation(forKey: Self.spinnerAnimationKey) == nil {
+      // Discrete keyframes: the spokes jump an eighth of a turn at a time, never glide.
+      // A positive angle turns anticlockwise, unless the row's layer is flipped.
+      let sign: CGFloat = host.isGeometryFlipped ? 1 : -1
+      let steps = Self.spinnerStepsPerTurn
+      let turn = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+      turn.values = (0..<steps).map { NSNumber(value: Double(sign) * Double($0) * 2 * .pi / Double(steps)) }
+      turn.calculationMode = .discrete
+      turn.duration = Self.spinnerTurnDuration
+      turn.repeatCount = .infinity
+      turn.isRemovedOnCompletion = false
+      spin.add(turn, forKey: Self.spinnerAnimationKey)
     }
   }
 
   @objc private func motionSettingChanged(_ note: Notification) { updateSpinner() }
 
-  /// One eighth of a turn: the row draws again with the next step. Under Reduce Motion it
-  /// stands still, and its timer stops.
-  func stepSpinner() {
-    guard !reducesMotion() else { return updateSpinner() }
-    spinnerStep = (spinnerStep + 1) % 8
-    image.invalidate()
-    needsDisplay = true
-  }
-
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     needsDisplay = true
+    updateSpinner()
   }
 
   /// The texts it draws at its last layout, in order (for the tests).
@@ -582,6 +614,7 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
     needsDisplay = true
+    updateSpinner()
   }
 
   override func viewDidMoveToWindow() {
@@ -615,11 +648,9 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
         symbol.draw(in: rect)
       case .glyph(let glyph, let rect, let color):
         guard rect.intersects(dirtyRect) else { continue }
-        if case .spinner = glyph {
-          TranscriptGlyph.spinner(step: spinnerStep).draw(in: rect, color: color)
-        } else {
-          glyph.draw(in: rect, color: color)
-        }
+        // The spinner is on its own layer (`updateSpinner`), never in the row's bitmap.
+        if case .spinner = glyph { continue }
+        glyph.draw(in: rect, color: color)
       case .fill(let color, let rect, let radius):
         guard rect.intersects(dirtyRect) else { continue }
         color.setFill()

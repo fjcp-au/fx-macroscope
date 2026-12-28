@@ -219,27 +219,35 @@ struct StaticSharedRowsTests {
     let painted = laid(StaticSharedRows.chip(shell(), state: shellState(.running)))
     // The Mac's own Reduce Motion would stop the step: the GitHub runner has it on (224501).
     painted.reducesMotion = { false }
+    painted.updateSpinner()
     #expect(painted.drawsSpinner)
     #expect(painted.drawnGlyphs.last?.glyph == .spinner(step: 0))
-    #expect(painted.spinnerStep == 0)
-    painted.stepSpinner()
-    #expect(painted.spinnerStep == 1)
-    for _ in 0..<7 { painted.stepSpinner() }
-    #expect(painted.spinnerStep == 0, "eight steps make a turn")
-    #expect(!laid(StaticSharedRows.chip(shell(), state: shellState())).drawsSpinner)
+    #expect(painted.spinnerTurns, "it turns on a layer of its own, never by drawing the row")
+    let frame = try #require(painted.spinnerLayerFrame)
+    #expect(frame == painted.drawnGlyphs.last?.frame)
+    let drawsBefore = StaticRowDraws.count(of: painted)
+    painted.updateSpinner()
+    #expect(StaticRowDraws.count(of: painted) == drawsBefore, "turning draws no row")
+    let other = laid(StaticSharedRows.chip(shell(), state: shellState()))
+    #expect(!other.drawsSpinner)
+    #expect(!other.spinnerTurns)
+    #expect(other.spinnerLayerFrame == nil)
   }
 
   /// The design: the spinner stands still while the Mac's Reduce Motion is on (020349).
   @Test func aSpinnerStandsStillUnderReduceMotion() {
     let painted = laid(StaticSharedRows.chip(shell(), state: shellState(.running)))
     painted.reducesMotion = { true }
-    for _ in 0..<3 { painted.stepSpinner() }
-    #expect(painted.spinnerStep == 0, "no step under Reduce Motion")
-    #expect(!painted.spinnerTurns, "no timer under Reduce Motion")
-    #expect(painted.drawnGlyphs.last?.glyph == .spinner(step: 0), "the mark still shows, still")
+    painted.updateSpinner()
+    #expect(!painted.spinnerTurns, "no animation under Reduce Motion")
+    #expect(painted.spinnerLayerFrame != nil, "the mark still shows, still")
+    #expect(painted.drawnGlyphs.last?.glyph == .spinner(step: 0))
     painted.reducesMotion = { false }
-    painted.stepSpinner()
-    #expect(painted.spinnerStep == 1, "it turns again once Reduce Motion is off")
+    painted.updateSpinner()
+    #expect(painted.spinnerTurns, "it turns again once Reduce Motion is off")
+    painted.reducesMotion = { true }
+    painted.updateSpinner()
+    #expect(!painted.spinnerTurns, "and stops again")
   }
 
   @Test func anUnsandboxedCallWearsTheBadgeOnItsIcon() {
