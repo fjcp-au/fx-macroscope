@@ -24,9 +24,9 @@
   - **Cause:** they run the installed `fx-macroharness` and `fx-microtoolbox`, which the runner doesn't have ("timed out waiting for the harness's hello to list viewers")
   - **Not impossible:** the step "Install fx-microtoolbox and fx-macroharness from their public releases" downloads each one's latest release (tarball and SHA256SUMS, checked) into `~/.cargo/bin`
   - **Skip:** applies only while either binary is missing
-  - **Waits on:** fx-macroharness having a public GitHub release (item 050514)
-  - **Until then:** the step warns, and the five stay skipped
-  - **After:** the first run shows whether they pass
+  - **Released:** fx-macroharness 1.237.0 is public on GitHub (item 050514), with the tarball and SHA256SUMS the step reads
+  - **Without a release:** the step warns, and the five stay skipped
+  - **Not yet run:** the first run with the install shows whether they pass
 - **Not skipped, under diagnosis:** each stays in the run, so its log shows the cause
   - **Fixed by the runner's setup:** the step "Set the screen and scroll bars as on the Mac" raises the screen to 1920x1080; run 52202339081 then passed the divider and header tests, the width test and `theApprovalsSceneIsDrawn`
   - **Fixed in the test:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
