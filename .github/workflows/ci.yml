@@ -60,6 +60,8 @@ jobs:
           launchctl managername
           stat -f 'console owner: %Su' /dev/console
           who
+          # what AppKit itself sees: no screens would explain windows that never lay out or draw
+          swift -e 'import AppKit; print("screens:", NSScreen.screens.map { $0.frame }, "main:", NSScreen.main as Any, "scroller style (0 legacy, 1 overlay):", NSScroller.preferredScrollerStyle.rawValue)' 2>&1 | tail -5 || true
           pgrep -lf 'fx-macroharness|fx-microtoolbox' || echo 'no installed harness or toolbox running'
           command -v fx-macroharness || echo 'fx-macroharness: not installed'
           command -v fx-microtoolbox || echo 'fx-microtoolbox: not installed'
