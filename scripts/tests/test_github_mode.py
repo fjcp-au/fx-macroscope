@@ -64,9 +64,10 @@ def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
     line   = next(each for each in text.splitlines() if each.strip().startswith("for name in "))
     names  = line.strip().removeprefix("for name in ").removesuffix("; do").split()
     docs   = (ROOT / "docs" / "testing.md").read_text(encoding="utf-8")
-    listed = set(re.findall(r"`(\w+)`", docs.split("## Left off the runner")[1].split("## Signing")[0]))
+    skipped = docs.split("**Skipped on the runner, with the cause**")[1].split("**Not skipped, under diagnosis:**")[0]
+    listed  = set(re.findall(r"`(\w+)`", skipped))
     assert names
-    assert set(names) <= listed
+    assert set(names) == listed
 
 
 def test_each_skipped_name_matches_one_test_only() -> None:
