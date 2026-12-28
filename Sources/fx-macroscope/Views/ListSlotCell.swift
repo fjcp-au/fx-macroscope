@@ -36,8 +36,10 @@ struct ListSlotCell: View {
         // only while its row is on screen. Files and folders stay blank, with no tick
         // (120819).
         let now = ListTick.shared.now
+        let lastActive = model.within(window, { model.listLastActive(of: kind) })
+        let _ = lastActive.map { Self.expectLabelChange(of: $0, at: now) }
         Group {
-          if let date = model.within(window, { model.listLastActive(of: kind) }) {
+          if let date = lastActive {
             RelativeTimeLabel(date: date, now: now)
               .help(date.formatted(date: .abbreviated, time: .standard))
               .monospacedDigit()
@@ -51,13 +53,32 @@ struct ListSlotCell: View {
     }
   }
 
+  /// Tells the clock when this label next reads differently, so it moves `now` then (140642).
+  private static func expectLabelChange(of date: Date, at now: Date) {
+    ListTick.shared.expectChange(in: ListTick.secondsUntilLabelChanges(of: date, at: now))
+  }
+
+  /// What an agent's cell shows that depends on `now`: its last activity's label, and, when
+  /// it shows a progress bar (its staleness) or a limit (its words and countdown), every tick.
+  private static func expectChanges(
+    of presentation: SessionRowPresentation, lastActivity: Date, at now: Date
+  ) {
+    var isLimited = false
+    if case .limited = presentation.status { isLimited = true }
+    if presentation.progress != nil || isLimited { ListTick.shared.expectEveryTick() }
+    expectLabelChange(of: lastActivity, at: now)
+  }
+
   /// An agent's slot, with the time slot's 10 s tick, as the sidebar's row has it.
   private func sessionRow(_ session: Session) -> some View {
     let now = ListTick.shared.now
+    let presentation = SessionRowPresentation(session, now: now)
+    let lastActivity = model.store.shownLastActivity(of: session)
+    Self.expectChanges(of: presentation, lastActivity: lastActivity, at: now)
     return Group {
       SessionRow(
-        presentation: SessionRowPresentation(session, now: now),
-        lastActivity: model.store.shownLastActivity(of: session),
+        presentation: presentation,
+        lastActivity: lastActivity,
         cogKick: session.state.isLive
           ? SessionRowPresentation.cogKick(model.store.lastActivity(session.id)) : nil,
         now: now,
