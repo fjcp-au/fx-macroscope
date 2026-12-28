@@ -131,7 +131,11 @@ extension AppModel {
   }
 
   /// The key the root shows, after any fallback.
-  var shownListRoot: String { listRootNode(build: SidebarBuild(model: self)).path }
+  var shownListRoot: String {
+    // At the macrospace itself the walk up stops at once on the root: no build is needed (140642).
+    if macroWindow.listRoot == MacroSpaceTree.rootKey { return MacroSpaceTree.rootKey }
+    return listRootNode(build: SidebarBuild(model: self)).path
+  }
 
   // MARK: The window's title
 

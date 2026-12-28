@@ -35,7 +35,6 @@ struct OutsideSidebarBenchmarkTests {
     /// Rows the list showed before the replay.
     var rows: Int
     var cpuSeconds: Double
-    /// What each pass saw change, by name.
   }
 
   static func threadCPU() -> Double {
@@ -117,5 +116,15 @@ struct OutsideSidebarBenchmarkTests {
         + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.listPasses > 0)
+  }
+
+  /// The shown root is asked for by the favourites' views and the needs-you count on each
+  /// draw: at the macrospace itself it is known, so it builds nothing.
+  @Test func theShownRootAtTheMacrospaceBuildsNothing() async throws {
+    let (model, scratch) = try await RowMenuPlanTests.diskModel()
+    defer { _ = scratch }
+    WorkCounts.reset()
+    for _ in 1...10 { #expect(model.shownListRoot == MacroSpaceTree.rootKey) }
+    #expect(WorkCounts.sidebarBuilds == 0)
   }
 }
