@@ -74,8 +74,8 @@ OUTSIDE_REFUSAL: str             = ("error: the outside suite is refused here: i
 TAIL_LINES:      LineCount       = 150
 # ci.yml's suite that runs both test suites and a debug build
 GITHUB_SUITE:    str             = "check"
-# the end of the title ci.yml gives a run with a filter
-FILTERED_MARK:   str             = " filtered"
+# what ci.yml's run-name puts before a filter, at the end of the title
+FILTER_MARK:     str             = " filter: "
 FAILURE_MARKERS: set[str]        = {"✘", "error:"}
 # a substring, as make-app.py tests it, so a warning glued to other text still counts
 WARNING_MARKER:  str             = "warning:"
@@ -155,7 +155,7 @@ def github_run(argv: list[str]) -> int:
 @dataclass(frozen=True)
 class FilteredGitHubRun(GitHubRun):
     """
-    A GitHub run of only the tests a `swift test --filter` regex names: ci.yml's filter input, and a run titled ` filtered`
+    A GitHub run of only the tests a `swift test --filter` regex names: ci.yml's filter input, and a run titled with that filter
     """
 
     filter: str | None = None
@@ -168,8 +168,9 @@ class FilteredGitHubRun(GitHubRun):
         super().to_checked(self.without_filter(args))
 
     def is_wanted(self, run: dict[str, object]) -> bool:
-        filtered = str(run.get("displayTitle", "")).endswith(FILTERED_MARK)
-        return super().is_wanted(run) and filtered == bool(self.filter)
+        title  = str(run.get("displayTitle", ""))
+        titled = title.endswith(f"{FILTER_MARK}{self.filter}") if self.filter else FILTER_MARK not in title
+        return super().is_wanted(run) and titled
 
     @staticmethod
     def without_filter(args: tuple[str, ...]) -> tuple[str, ...]:

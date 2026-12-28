@@ -71,7 +71,7 @@
 - **`swift-test`:** by default dispatches `ci.yml`, suite `check`, for the pushed commit, waits, and prints the end of a failure's log
   - **no `item` or `priority` needed,** and no build slot
   - **refuses** uncommitted or unpushed work
-  - **`filter`:** passed to `ci.yml`'s `filter` input; the run is titled `ci [check] filtered` and only runs `swift test --filter` of it, with the outside tests on, no chunks and no app build (so no app to download)
+  - **`filter`:** passed to `ci.yml`'s `filter` input; the run is titled `ci [check] filter: <regex>` (so a run of another filter is never taken for it) and only runs `swift test --filter` of it, with the outside tests on, no chunks and no app build (so no app to download)
   - **exit 5:** the run is still going or was cancelled: run the tool again
   - **`local` true:** the run on this Mac, in a build-queue slot, as before; `swift-test-outside` is always on this Mac
 - **`make-app` with `release` true:** by default dispatches suite `release` on the release tag at `HEAD` (a `v*` tag already pushed), waits, downloads the app, and checks it

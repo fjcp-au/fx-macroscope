@@ -135,11 +135,12 @@ class TestSwiftTest:
         assert calls[0][:9] == ["gh", "workflow", "run", "ci.yml", "--ref", "b", "-f", "suite=check", "-f"]
         assert calls[0][9] == "filter=Foo|Bar"
         assert "filter=Foo|Bar" not in calls[1]
-        assert filtered.is_wanted({"displayTitle": "ci [check] filtered"})
+        assert filtered.is_wanted({"displayTitle": "ci [check] filter: Foo|Bar"})
+        assert not filtered.is_wanted({"displayTitle": "ci [check] filter: Foo"})
         assert not filtered.is_wanted({"displayTitle": "ci [check]"})
         plain = swift_test.FilteredGitHubRun(root=tmp_path, command=command, suite="check")
         assert plain.is_wanted({"displayTitle": "ci [check]"})
-        assert not plain.is_wanted({"displayTitle": "ci [check] filtered"})
+        assert not plain.is_wanted({"displayTitle": "ci [check] filter: Foo|Bar"})
 
     def test_no_other_input_may_be_passed(self, tmp_path: Path) -> None:
         from _github import RunRefused
