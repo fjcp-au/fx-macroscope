@@ -250,6 +250,8 @@ final class StaticTranscriptController: NSObject {
   private var hasApplied = false
   /// Whether the transcript was working at the last apply: its turn ends when that falls.
   private var wasWorking = false
+  /// The latest tool row's entry id, found once per `apply()` (140642).
+  private var latestToolID: Int?
   /// `paneShown`: false, nothing is applied.
   private var isShown = true
   /// The working cog's side, the rows' cog at the sidebar's icon size (`setCogSide`).
@@ -715,6 +717,8 @@ final class StaticTranscriptController: NSObject {
     // The first row whose place may have moved: the first that differs from before, or
     // whose view was built again.
     var firstChanged = new.count
+    // Once per pass, not once per row (140642): the latest tool row's id.
+    latestToolID = newEntries.last(where: { if case .tool = $0.content { true } else { false } })?.id
     for (index, id) in new.enumerated() {
       let rebuilt: Bool
       switch id {
@@ -769,7 +773,7 @@ final class StaticTranscriptController: NSObject {
     inputs.shownExpanded = !collapsedShown.contains(entryID)
     inputs.selectedCall = markedCall == entryID
     inputs.hoveredCall = hoveredCall == entryID
-    inputs.callResult = callResult(forEntry: entryID)
+    inputs.callResult = callResult(for: entry)
     let rows = (entryRows[entryID] ?? []).map(\.drawn)
     built[entryID] = entry
     if views[id] != nil, builtRows[entryID] == rows, builtInputs[entryID] == inputs { return false }
@@ -1475,16 +1479,26 @@ extension StaticTranscriptController {
     if pane.toolCallsPick.arrowWindow != window { pane.toolCallsPick.arrowWindow = window }
   }
 
-  private func callResult(forEntry entryID: Int) -> StaticSharedRows.CallResult {
-    WorkCounts.callDetailReads += 1
-    let result = StaticSharedRows.callResult(
-      transcript.callDetail(forEntry: entryID), rows: entryRows[entryID] ?? [])
+  /// A call's state without scanning the entries (140642): a row that is not a tool row reads
+  /// no call; a call with a result ended (`callResults`, `ok` says how); only a tool row with no
+  /// result asks `callDetail` whether it runs: the one or two running calls.
+  private func callResult(for entry: MicaTranscript.Entry) -> StaticSharedRows.CallResult {
+    let entryID = entry.id
+    let rows = entryRows[entryID] ?? []
+    var detail: CallDetail?
+    if case .tool = entry.content {
+      if let ended = transcript.callResults[entryID] {
+        return StaticSharedRows.callResult(running: false, ok: ended.ok, rows: rows)
+      }
+      WorkCounts.callDetailReads += 1
+      detail = transcript.callDetail(forEntry: entryID)
+    }
+    let result = StaticSharedRows.callResult(detail, rows: rows)
     // The call waiting on the human's answer: the latest call, while an approval is open.
     var approving = false
     if case .approve? = transcript.gate { approving = true }
-    WorkCounts.latestCallReads += 1
     return StaticSharedRows.waiting(
-      result, approving: approving, latestCall: transcript.latestCall?.entryID, entry: entryID)
+      result, approving: approving, latestCall: latestToolID, entry: entryID)
   }
 
   /// A click on any entry picks it for the detail panel: nil without a pane to show it in, and

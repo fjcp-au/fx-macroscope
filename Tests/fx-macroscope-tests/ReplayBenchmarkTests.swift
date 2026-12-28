@@ -86,5 +86,9 @@ struct ReplayBenchmarkTests {
         + " medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.applyRuns > 0)
+    // M1: ended calls read `callResults`; only the one call with no result asks `callDetail`,
+    // and nothing reads `latestCall`.
+    #expect(last.callDetailReads <= last.applyRuns)
+    #expect(last.latestCallReads == 0)
   }
 }

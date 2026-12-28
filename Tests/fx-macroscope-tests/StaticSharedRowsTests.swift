@@ -749,6 +749,16 @@ struct StaticSharedRowsTests {
     #expect(StaticSharedRows.callResult(detail(running: false, ok: true), rows: [denial]) == .denied)
   }
 
+  @Test func aCallsResultMarkComesFromItsStateAloneToo() {
+    let denial = TranscriptRow(
+      id: "1.approval0", entry: 1, kind: .line(TranscriptLine(label: "Approval", detail: "Denied: no")))
+    #expect(StaticSharedRows.callResult(running: true, ok: nil, rows: []) == .running)
+    #expect(StaticSharedRows.callResult(running: false, ok: false, rows: []) == .failed)
+    #expect(StaticSharedRows.callResult(running: false, ok: true, rows: []) == .done)
+    #expect(StaticSharedRows.callResult(running: false, ok: nil, rows: []) == .done)
+    #expect(StaticSharedRows.callResult(running: true, ok: nil, rows: [denial]) == .denied)
+  }
+
   @Test func aCallTakesOnlyOneDecision() {
     let folded = StaticSharedRows.folded(
       foldRows([1, 2, 3]), steps: [.call(1, asks: true), .decision(2), .decision(3)])
