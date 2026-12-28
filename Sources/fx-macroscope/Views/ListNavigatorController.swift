@@ -225,6 +225,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     let signpost = Responsiveness.signposter.beginInterval("list pass")
     defer { Responsiveness.signposter.endInterval("list pass", signpost) }
     passCount += 1
+    WorkCounts.listPasses += 1
     // The rows are read untracked, and `sidebarRevision` is watched in their place (115939):
     // a change to a row field the sidebar doesn't show starts no pass.
     withObservationTracking {
@@ -359,6 +360,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
       [ListColumn.name, .state, .progress, .workingIn, .provider, .model, .role].map { outline.column(withIdentifier: NSUserInterfaceItemIdentifier($0.rawValue)) }
         .filter { $0 >= 0 })
     let rows = rowsToRedraw(all: !sameShape)
+    WorkCounts.listRowsReloaded += rows.count
     redrawnRows = rows
     if !rows.isEmpty, !columns.isEmpty {
       outline.reloadData(forRowIndexes: rows, columnIndexes: columns)
@@ -457,6 +459,7 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     var changed = IndexSet()
     for row in 0..<outline.numberOfRows {
       guard outline.rowView(atRow: row, makeIfNecessary: false) != nil, let node = node(atRow: row) else { continue }
+      WorkCounts.listRowLooksRead += 1
       let shown = DrawnRow(
         look: model.listRowLook(of: node.item), state: model.listState(of: node.item.kind),
         workingIn: model.listWorkingIn(of: node.item.kind), model: model.listModel(of: node.item.kind),

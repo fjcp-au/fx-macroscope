@@ -14,9 +14,25 @@ enum WorkCounts {
   /// Rebuild passes of the transcript's `apply()` (those past the streaming-delta shortcut).
   static var applyRuns = 0
 
+  /// Passes of the sidebar list's `track()`.
+  static var listPasses = 0
+
+  /// `SidebarBuild`s made: each reads the harness's tree and works out the rows' frame.
+  static var sidebarBuilds = 0
+
+  /// Rows whose look the list worked out to see whether they changed (`rowsToRedraw`).
+  static var listRowLooksRead = 0
+
+  /// Rows the list reloaded, so their cells were made again.
+  static var listRowsReloaded = 0
+
   static func reset() {
     callDetailReads = 0
     latestCallReads = 0
     applyRuns = 0
+    listPasses = 0
+    sidebarBuilds = 0
+    listRowLooksRead = 0
+    listRowsReloaded = 0
   }
 }

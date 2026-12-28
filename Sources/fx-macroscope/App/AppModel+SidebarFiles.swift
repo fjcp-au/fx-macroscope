@@ -245,6 +245,7 @@ struct SidebarBuild {
 
   init(model: AppModel) {
     self.model = model
+    WorkCounts.sidebarBuilds += 1
     openByDefault = model.sidebarOpenByDefault
     root = MacroSpaceTree.Node(
       path: MacroSpaceTree.rootKey, name: model.displayName, kind: .folder,
