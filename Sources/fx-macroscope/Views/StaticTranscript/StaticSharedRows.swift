@@ -208,11 +208,22 @@ enum StaticSharedRows {
   /// Whether `entry` is a `[place: …]` notice whose nearest earlier entry, past other
   /// notices and the editor context, is the human's message (S4.18): the panel shows it there.
   /// It looks for the entry's place in `entries` only once it knows it is a place notice, so
-  /// building every row stays linear.
-  static func isPlaceUnderMessage(_ entry: MicaTranscript.Entry, in entries: [MicaTranscript.Entry]) -> Bool {
-    guard case .notice(let text, _, _) = entry.content, text.hasPrefix(TurnContext.placeNotePrefix),
-      let index = entries.lastIndex(where: { $0.id == entry.id })
-    else { return false }
+  /// building every row stays linear. A caller that already knows the entry's place passes
+  /// `index`, so no search for it is made (140642).
+  static func isPlaceUnderMessage(
+    _ entry: MicaTranscript.Entry, at known: Int? = nil, in entries: [MicaTranscript.Entry]
+  ) -> Bool {
+    guard case .notice(let text, _, _) = entry.content, text.hasPrefix(TurnContext.placeNotePrefix) else {
+      return false
+    }
+    let found: Int?
+    if let known, entries.indices.contains(known), entries[known].id == entry.id {
+      found = known
+    } else {
+      WorkCounts.placeSearches += 1
+      found = entries.lastIndex(where: { $0.id == entry.id })
+    }
+    guard let index = found else { return false }
     for entry in entries[..<index].reversed() {
       switch entry.content {
       case .notice, .editorContext: continue

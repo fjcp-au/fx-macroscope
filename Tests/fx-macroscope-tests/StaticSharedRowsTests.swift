@@ -404,6 +404,13 @@ struct StaticSharedRowsTests {
       entries.first { if case .notice(let text, _, _) = $0.content { text.hasPrefix(TurnContext.placeNotePrefix) } else { false } },
       "\(entries.map(\.content))")
     #expect(StaticSharedRows.isPlaceUnderMessage(place, in: entries))
+    // Told its place, it searches for none (140642); a wrong place falls back to the search.
+    let at = try #require(entries.firstIndex { $0.id == place.id })
+    WorkCounts.reset()
+    #expect(StaticSharedRows.isPlaceUnderMessage(place, at: at, in: entries))
+    #expect(WorkCounts.placeSearches == 0)
+    #expect(StaticSharedRows.isPlaceUnderMessage(place, at: 0, in: entries))
+    #expect(WorkCounts.placeSearches == 1)
     let othersUnder = entries.filter { $0.id != place.id && StaticSharedRows.isPlaceUnderMessage($0, in: entries) }
     #expect(othersUnder.isEmpty, "only the place notice")
     #expect(StaticRowFactory.inputs(for: place, in: pane).drawsNothing)

@@ -723,7 +723,7 @@ final class StaticTranscriptController: NSObject {
       let rebuilt: Bool
       switch id {
       case .entry(let entryID):
-        rebuilt = ensureEntry(newEntries[index], id: entryID, width: width)
+        rebuilt = ensureEntry(newEntries[index], at: index, id: entryID, width: width)
       case .streaming:
         rebuilt = ensureStreaming(text ?? "", width: width)
       case .working:
@@ -767,9 +767,9 @@ final class StaticTranscriptController: NSObject {
   // MARK: Rows
 
   /// An entry's row, built if it is new, or its rows or inputs changed. True when built.
-  private func ensureEntry(_ entry: MicaTranscript.Entry, id entryID: Int, width: CGFloat) -> Bool {
+  private func ensureEntry(_ entry: MicaTranscript.Entry, at index: Int, id entryID: Int, width: CGFloat) -> Bool {
     let id = TranscriptRowID.entry(entryID)
-    var inputs = StaticRowFactory.inputs(for: entry, in: pane)
+    var inputs = StaticRowFactory.inputs(for: entry, at: index, in: pane)
     inputs.shownExpanded = !collapsedShown.contains(entryID)
     inputs.selectedCall = markedCall == entryID
     inputs.hoveredCall = hoveredCall == entryID

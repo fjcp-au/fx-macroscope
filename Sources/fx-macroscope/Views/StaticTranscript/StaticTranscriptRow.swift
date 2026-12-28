@@ -77,11 +77,12 @@ enum StaticRowFactory {
     var drawsNothing = false
   }
 
-  static func inputs(for entry: MicaTranscript.Entry, in pane: ProtocolPane) -> Inputs {
+  /// `index` is the entry's place among the pane's entries when the caller knows it.
+  static func inputs(for entry: MicaTranscript.Entry, at index: Int? = nil, in pane: ProtocolPane) -> Inputs {
     var inputs = Inputs()
     switch entry.content {
     case .notice:
-      inputs.drawsNothing = StaticSharedRows.isPlaceUnderMessage(entry, in: pane.transcript.entries)
+      inputs.drawsNothing = StaticSharedRows.isPlaceUnderMessage(entry, at: index, in: pane.transcript.entries)
       if MicaTranscript.viewerPath(ofNotice: entry.content) != nil {
         inputs.linksOffered = pane.viewerLinks?.offered() == true
       }

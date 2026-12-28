@@ -26,7 +26,11 @@ enum WorkCounts {
   /// Rows the list reloaded, so their cells were made again.
   static var listRowsReloaded = 0
 
+  /// Searches through the entries for a place notice's own place (`isPlaceUnderMessage`).
+  static var placeSearches = 0
+
   static func reset() {
+    placeSearches = 0
     callDetailReads = 0
     latestCallReads = 0
     applyRuns = 0
