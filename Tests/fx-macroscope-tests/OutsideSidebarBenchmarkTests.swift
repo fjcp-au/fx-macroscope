@@ -72,7 +72,9 @@ struct OutsideSidebarBenchmarkTests {
     window.setContentSize(NSSize(width: 900, height: 1600))
     window.orderFront(nil)
     defer { window.close() }
-    list.track()
+    // The view loads with the window, and loading starts the list's one watch of the model: a
+    // second `track()` here would start another, and every change would pass twice.
+    _ = list.view
     await settle()
     // Rows only count once they have views: open every row and lay the outline out.
     list.outline.expandItem(nil, expandChildren: true)
@@ -116,6 +118,16 @@ struct OutsideSidebarBenchmarkTests {
         + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.listPasses > 0)
+    // One pass at most for each change to what the list shows, one build for each pass, and the
+    // same counts in every run.
+    #expect(last.listPasses <= last.revisions, "passes \(last.listPasses), revisions \(last.revisions)")
+    #expect(last.sidebarBuilds == last.listPasses)
+    for each in results {
+      #expect(
+        each.listPasses == last.listPasses && each.rowLooksRead == last.rowLooksRead
+          && each.rowsReloaded == last.rowsReloaded,
+        "runs differ: \(each.listPasses) \(each.rowLooksRead) \(each.rowsReloaded) against \(last.listPasses) \(last.rowLooksRead) \(last.rowsReloaded)")
+    }
   }
 
   /// The shown root is asked for by the favourites' views and the needs-you count on each
