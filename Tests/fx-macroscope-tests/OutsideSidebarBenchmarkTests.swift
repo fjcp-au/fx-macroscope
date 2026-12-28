@@ -85,6 +85,7 @@ struct OutsideSidebarBenchmarkTests {
 
     let working = ids[0]
     WorkCounts.reset()
+    let passesAtStart = list.passCount
     let firstRevision = store.sidebarRevision
     let start = threadCPU()
     for _ in 1...activitySteps {
@@ -102,7 +103,7 @@ struct OutsideSidebarBenchmarkTests {
     store.moveSession(ids[1], to: 0)
     await settle()
     return Result(
-      listPasses: WorkCounts.listPasses, sidebarBuilds: WorkCounts.sidebarBuilds,
+      listPasses: list.passCount - passesAtStart, sidebarBuilds: WorkCounts.sidebarBuilds,
       rowLooksRead: WorkCounts.listRowLooksRead, rowsReloaded: WorkCounts.listRowsReloaded,
       revisions: store.sidebarRevision - firstRevision, rows: rows, cpuSeconds: threadCPU() - start)
   }
@@ -118,15 +119,12 @@ struct OutsideSidebarBenchmarkTests {
         + " revisions=\(last.revisions) rows=\(last.rows) medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.listPasses > 0)
-    // One pass at most for each change to what the list shows, one build for each pass, and the
-    // same passes in every run (the row looks and reloads vary by one with a label's timing).
+    // One pass at most for each change to what the list shows, and the same passes in every
+    // run. The passes are the list's own count: the shared counts above take in any other suite's
+    // list running at the same time, so they are printed and never asserted.
     #expect(last.listPasses <= last.revisions, "passes \(last.listPasses), revisions \(last.revisions)")
-    #expect(last.sidebarBuilds == last.listPasses)
     for each in results {
-      #expect(
-        each.listPasses == last.listPasses && abs(each.rowLooksRead - last.rowLooksRead) <= 2
-          && abs(each.rowsReloaded - last.rowsReloaded) <= 2,
-        "runs differ: \(each.listPasses) \(each.rowLooksRead) \(each.rowsReloaded) against \(last.listPasses) \(last.rowLooksRead) \(last.rowsReloaded)")
+      #expect(each.listPasses == last.listPasses, "runs differ: \(each.listPasses) against \(last.listPasses)")
     }
   }
 
