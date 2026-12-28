@@ -736,15 +736,15 @@ struct StaticSharedRowsTests {
     #expect(StaticSharedRows.callResult(nil, rows: folded[calls[2]] ?? []) != .denied)
   }
 
-  @Test func aCallsResultMarkComesFromItsDetailAndAFoldedDenial() {
-    func detail(running: Bool, ok: Bool?) -> (running: Bool, ok: Bool?)? { (running, ok) }
+  @Test func aCallsResultMarkComesFromItsStateAndAFoldedDenial() {
+    func state(running: Bool, ok: Bool?) -> (running: Bool, ok: Bool?)? { (running, ok) }
     let denial = TranscriptRow(
       id: "1.approval0", entry: 1, kind: .line(TranscriptLine(label: "Approval", detail: "Denied: no")))
-    #expect(StaticSharedRows.callResult(detail(running: true, ok: nil), rows: []) == .running)
-    #expect(StaticSharedRows.callResult(detail(running: false, ok: false), rows: []) == .failed)
-    #expect(StaticSharedRows.callResult(detail(running: false, ok: true), rows: []) == .done)
+    #expect(StaticSharedRows.callResult(state(running: true, ok: nil), rows: []) == .running)
+    #expect(StaticSharedRows.callResult(state(running: false, ok: false), rows: []) == .failed)
+    #expect(StaticSharedRows.callResult(state(running: false, ok: true), rows: []) == .done)
     #expect(StaticSharedRows.callResult(nil, rows: []) == .done)
-    #expect(StaticSharedRows.callResult(detail(running: false, ok: true), rows: [denial]) == .denied)
+    #expect(StaticSharedRows.callResult(state(running: false, ok: true), rows: [denial]) == .denied)
   }
 
   @Test func aCallTakesOnlyOneDecision() {
