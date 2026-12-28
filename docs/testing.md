@@ -27,8 +27,8 @@
   - **Known cause, fixed:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
   - **Found in run 52198470083:** the runner has one 1024x768 virtual screen at scale 1, overlay scrollers, Reduce Motion on
   - **Screen too small:** the divider and header tests make a window 1600 wide; a column was drawn ending at x = 1024, so the window was cut to the screen and columns were missing (`contentColumns()` found 1 of the shells, or none)
-  - **Scroll bars 17 pt:** `theWholePaneFits` (257 against 240) and `aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast` (clip 17 pt out) match a legacy scroll bar's width
-  - **Tried in the `check` job:** the step "Set the screen and scroll bars as on the Mac" sets `AppleShowScrollBars` to `WhenScrolling` and picks the largest screen mode, printing every mode; the next run shows whether it took
+  - **17 pt misses, cause not known:** `theWholePaneFits` (257 against 240) and `aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast` (clip 17 pt out); the width of a legacy scroll bar, but AppKit reports overlay scrollers, so a legacy bar is a guess and may be wrong
+  - **Tried in the `check` job:** the step "Set the screen and scroll bars as on the Mac" sets `AppleShowScrollBars` to `WhenScrolling` and picks the largest screen mode, printing every mode; the next run shows whether either changed anything; if the 17 pt stays, look elsewhere
   - **Still unexplained:** the chip pixels (`eachChipStateIsDrawnDistinctlyInLightAndDark`, grey where red is expected), `aLineRunsDownFavouritesEdge`, `theApprovalsSceneIsDrawn`, `theDividerStopsAtTheBanner`, and `QuitAfterWaitTests` (tests there run 50 to 150 s each)
 
 
