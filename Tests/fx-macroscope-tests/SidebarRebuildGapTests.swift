@@ -223,6 +223,40 @@ struct SidebarRebuildGapTests {
     #expect(list.passCount == passes, "no pass over the rows")
   }
 
+  /// 140642: each window's list keeps its own place in the store's moves, so one list reading
+  /// them leaves the other's unread.
+  @Test func aLineOfOutputRedrawsItsRowInEveryWindowsList() async throws {
+    let model = model()
+    let list = list(model)
+    let other = self.list(model)
+    let microspace = try #require(model.store.microspaces.first)
+    let first = try #require(model.store.addSession(to: microspace.id, selecting: false)).id
+    let second = try #require(model.store.addSession(to: microspace.id, selecting: false)).id
+    for (id, stamp) in [(first, "2026-12-07-020000+0800"), (second, "2026-12-07-020100+0800")] {
+      model.store.markStarting(id)
+      model.store.recordConversation(id, conversation: stamp + "-agent", stamp: stamp)
+    }
+    model.store.recordActivity(second)
+    model.setExpanded(model.treeKeys(down: microspace.id), true)
+    for each in [list, other] {
+      each.track()
+      await settleMainQueue()
+      for index in 0..<each.outline.numberOfRows { _ = each.outline.rowView(atRow: index, makeIfNecessary: true) }
+      each.refresh()
+      each.refresh()
+    }
+    await settleMainQueue()
+    try await Task.sleep(for: .milliseconds(400))
+    let passes = [list.passCount, other.passCount]
+    model.store.recordActivity(second)
+    await settleMainQueue()
+    for (each, before) in zip([list, other], passes) {
+      let row = try #require(row(of: second, in: each))
+      #expect(each.redrawnRows == IndexSet(integer: row), "the agent's row alone, in each list")
+      #expect(each.passCount == before, "no pass over the rows")
+    }
+  }
+
   /// Polls `condition` every 20 ms until it holds or `limit` passes; whether it held.
   private func waitFor(within limit: Duration, _ condition: () -> Bool) async -> Bool {
     let end = ContinuousClock.now + limit

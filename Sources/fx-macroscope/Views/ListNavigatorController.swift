@@ -227,6 +227,8 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     passCount += 1
     WorkCounts.listPasses += 1
     watchActivity()
+    // The pass looks at every row, so it has seen every move to here.
+    seenActivity = model.store.activityRevision
     // The rows are read untracked, and `sidebarRevision` is watched in their place (115939):
     // a change to a row field the sidebar doesn't show starts no pass.
     withObservationTracking {
@@ -242,6 +244,8 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
 
   /// Whether the next change of a session's last output is awaited (`watchActivity`).
   private var watchingActivity = false
+  /// The store's `activityRevision` as this list last saw it: each window's list keeps its own.
+  private var seenActivity = 0
 
   /// A line of output moves a row's cog (`kick`), and nothing else of the row. The pass reads
   /// last outputs unwatched, so this watches them apart, and each change redraws the Name
@@ -260,7 +264,8 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     watchingActivity = false
     // Watched again first, so a change while the rows are redrawn is not missed.
     watchActivity()
-    let moved = model.store.takeActivityMoved()
+    let moved = model.store.activityMoved(since: seenActivity)
+    seenActivity = model.store.activityRevision
     guard !moved.isEmpty, outline.currentEditor() == nil else { return }
     here { redrawActivity(of: moved) }
   }

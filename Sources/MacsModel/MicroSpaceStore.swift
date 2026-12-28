@@ -78,14 +78,15 @@ package final class MicroSpaceStore {
 
   /// Goes up when a session's last output moves to a new step (140642). The list's pass reads
   /// last outputs unwatched (`untracked`) and watches this apart, so a line of output redraws
-  /// that session's row alone (`takeActivityMoved`), not a pass over every row.
+  /// that session's row alone (`activityMoved(since:)`), not a pass over every row.
   package private(set) var activityRevision = 0
-  @ObservationIgnored private var activityMoved: Set<Session.ID> = []
+  /// The `activityRevision` at each session's last move. Each reader (a window's list) keeps
+  /// the revision it last saw, so one reader never empties what another has yet to read.
+  @ObservationIgnored private var activityMovedAt: [Session.ID: Int] = [:]
 
-  /// The sessions whose last output moved since the last call, and a fresh set.
-  package func takeActivityMoved() -> Set<Session.ID> {
-    defer { activityMoved = [] }
-    return activityMoved
+  /// The sessions whose last output moved after `revision` (an earlier `activityRevision`).
+  package func activityMoved(since revision: Int) -> Set<Session.ID> {
+    Set(activityMovedAt.filter { $0.value > revision }.keys)
   }
 
   /// The first differing field of each bump of `sidebarRevision` by a row, counted for the
@@ -244,7 +245,10 @@ package final class MicroSpaceStore {
     let removed = sessions(in: id).map(\.id)
     let held = selectionsHolding(Set(removed))
     sessions.removeAll { $0.microspaceID == id }
-    for gone in removed { clocks[gone] = nil }
+    for gone in removed {
+      clocks[gone] = nil
+      activityMovedAt[gone] = nil
+    }
     microspaces.removeAll { $0.id == id }
     lastActiveSessionID[id] = nil
     nextOrdinal[id] = nil
@@ -464,6 +468,7 @@ package final class MicroSpaceStore {
     sessions = replaced
     let ids = Set(replaced.map(\.id))
     clocks = clocks.filter { ids.contains($0.key) }
+    activityMovedAt = activityMovedAt.filter { ids.contains($0.key) }
   }
 
   // MARK: Sessions
@@ -754,6 +759,7 @@ package final class MicroSpaceStore {
     guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
     let removed = sessions.remove(at: index)
     clocks[id] = nil
+    activityMovedAt[id] = nil
     if lastActiveSessionID[removed.microspaceID] == id {
       lastActiveSessionID[removed.microspaceID] = nil
     }
@@ -871,8 +877,8 @@ package final class MicroSpaceStore {
     let clock = clock(id)
     if clock.unwatched.map({ step(of: $0) != step(of: stamp) }) ?? true {
       clock.set(stamp)
-      activityMoved.insert(id)
       activityRevision += 1
+      activityMovedAt[id] = activityRevision
     }
     update(id) { Self.markRunningIfStarting(&$0) }
   }
@@ -894,8 +900,8 @@ package final class MicroSpaceStore {
   private func clearActivity(_ id: Session.ID) {
     if let clock = clocks[id], clock.unwatched != nil {
       clock.set(nil)
-      activityMoved.insert(id)
       activityRevision += 1
+      activityMovedAt[id] = activityRevision
     }
   }
 

@@ -390,11 +390,13 @@ struct MicroSpaceStoreTests {
     clock.advance(0.5)
     store.recordActivity(i.id)
     #expect(store.activityRevision == before + 1, "the same step tells nothing")
-    #expect(store.takeActivityMoved() == [i.id])
-    #expect(store.takeActivityMoved().isEmpty)
+    #expect(store.activityMoved(since: before) == [i.id])
+    #expect(store.activityMoved(since: before) == [i.id], "reading leaves the moves for another reader")
+    #expect(store.activityMoved(since: store.activityRevision).isEmpty)
+    let seen = store.activityRevision
     clock.advance(0.5)
     store.recordActivity(i.id)
-    #expect(store.takeActivityMoved() == [i.id])
+    #expect(store.activityMoved(since: seen) == [i.id])
     #expect(store.untracked { store.lastActivity(i.id) } == store.lastActivity(i.id))
     #expect(store.untracked { store.lastActivity(other.id) } == nil)
   }
