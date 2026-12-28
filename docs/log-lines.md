@@ -21,6 +21,7 @@
 - **Written:** once a minute, for every minute with a sidebar pass
 - **The figures:** passes, mean cost, longest cost
 - **`by`:** what had changed since the previous pass, most first
+  - only when the log is at debug or below (140642); otherwise the line ends after the figures
   - `sidebarRevision`: the rows' shown fields changed
   - `idleTick`: an idle linger ended
   - `selection`: the sidebar selection changed
@@ -69,6 +70,7 @@
 - **Example:** `slow list pass: 612.4 ms, by sidebarRevision 1`
 - **Written:** for every pass over 500 ms (213029)
 - **Meaning:** one pass took over half a second, with the causes it had
+- **`by`:** only when the log is at debug or below; otherwise the line ends after the milliseconds
 - **Use:** find the long passes the minute's mean hides
 
 
