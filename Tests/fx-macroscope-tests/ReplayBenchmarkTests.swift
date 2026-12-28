@@ -17,11 +17,13 @@ import Testing
 @Suite(
   .serialized, .outsideWindows,
   .enabled(if: outsideTestsEnabled, "needs a real NSWindow; run via swift-test-outside"))
-struct ReplayBenchmarkTests {
+struct OutsideReplayBenchmarkTests {
   /// 100 groups of a user line, a call and its result, then one call still running: 301 entries.
   static let groups = 100
   /// Steps after the replay, each one a new entry and so a rebuild pass.
   static let steps = 200
+  /// Output steps on the live running call: they add no entry, and each wakes the transcript.
+  static let outputSteps = 50
 
   struct Result {
     var applyRuns: Int
@@ -64,10 +66,18 @@ struct ReplayBenchmarkTests {
     messages += [.historyDone(omitted: 0), .title(activity: .idle), .prompt(percent: 1, provider: "p", conversation: "c")]
     for message in messages { transcript.apply(.message(message)) }
     try await fixture.settle()
+    // A live call, running: its banner opens a row and its output arrives as steps.
+    transcript.apply(
+      .message(.toolBanner(name: "read-file", args: "", attention: .plain, call: "live")))
+    try await fixture.drain()
     WorkCounts.reset()
     let start = threadCPU()
     for step in 1...steps {
       transcript.note("step \(step)")
+      try await fixture.drain()
+    }
+    for step in 1...outputSteps {
+      transcript.apply(.message(.toolOutput(call: "live", stream: .stdout, text: "line \(step)\n")))
       try await fixture.drain()
     }
     return Result(
@@ -87,8 +97,11 @@ struct ReplayBenchmarkTests {
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.applyRuns > 0)
     // M1: ended calls read `callResults`; only the one call with no result asks `callDetail`,
-    // and nothing reads `latestCall`.
-    #expect(last.callDetailReads <= last.applyRuns)
+    // once per pass each. The count is exact, so a fix that stops reading it, or a change that brings
+    // the scan back, fails here. `latestCallReads` is no longer counted (the code reads no
+    // `latestCall`): it stays so the baseline prints its figure.
+    // Two tool rows have no result: the replay's last call and the live one.
+    #expect(last.callDetailReads == 2 * last.applyRuns)
     #expect(last.latestCallReads == 0)
   }
 }
