@@ -121,7 +121,14 @@ struct ShellTerminalHost: NSViewRepresentable {
     static func set(_ container: NSView, terminal: ShellTerminal, window: UUID, shown: Bool) {
       let key = ObjectIdentifier(container)
       if let entry = entries[key], entry.container === container {
-        entry.shown = shown
+        // A host handed another shell (a tab switch reuses the container) leaves the old
+        // one: its view may now have no shown host.
+        if entry.terminal !== terminal || entry.window != window {
+          if let old = entry.terminal { scheduleCheck(old, entry.window) }
+          entries[key] = Entry(container: container, terminal: terminal, window: window, shown: shown)
+        } else {
+          entry.shown = shown
+        }
       } else {
         entries[key] = Entry(container: container, terminal: terminal, window: window, shown: shown)
       }

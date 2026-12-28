@@ -45,6 +45,11 @@ Part of MACS's [functional design](../functional-design.md) and [technical desig
   - **The pane** (until macs-9, which took the terminal out of the pane; see Shells out of the panes): `Views/FolderSessionPaneView.swift` (`PaneFactory` hosts it for every transcript pane): `SessionSplitView(.folder)` with the terminal panel (`ShellTabBar`, the view, `ShellKeysNote`) left of the `TranscriptView`, shown while `isFolderSession` (the summary has `shells`) and the toggle is on (`folderSession.terminalShown`, View › Hide/Show Terminal on ⌃⌘`, for a session window's pane or `AppModel.shownAgentPane`).
   - **Limits:** the marks are in the headless emulator's rows, and the view's replay can drop more of the oldest output than it did, so a row can land off once a shell's kept bytes pass the cap.
   - **Unshown shells (225958):** a window drops its view of a shell when no host of it there is shown (`paneShown`, per host; hidden panes stay mounted and faded), on the next main-queue turn, so a hide then a show at once drops nothing
-  - **Rebuild:** a shown host's `hostView(in:)` rebuilds the view from the replay log (last 1 MiB); a hidden host only looks up (`hostedView(in:)`); both emulator caps stay
-  - **Sizing owner:** it goes with its dropped view, another window's view on screen takes over, and a rebuilt view sizes only once on screen; tests: `UnshownShellViewTests`
+  - **Rebuild:** a shown host's `hostView(in:)` rebuilds the view from the replay log (last 1 MiB)
+  - **Hidden hosts:** they only look up (`hostedView(in:)`)
+  - **Caps:** both emulator caps stay
+  - **Sizing owner:** it goes with its dropped view
+  - **Takeover:** another window's view on screen takes over
+  - **Rebuilt view:** it sizes only once on screen (needs a real window: outside test)
+  - **Tests:** `UnshownShellViewTests`
   - **Tests:** MicroProtocol's `ShellTests` (the catalog's shell frames both ways, a `$` line naming its shell, the runs) and the catalog's `line` with `shell` in `WireTests`; MacroHarness's `WireTests` (the summary's shells); `FolderSessionTests` (the channel, the tabs from `shells`, opening and closing, keys gated on a running command, a row leading to its command, the layout); the outside `OutsideFolderTerminalTests` (a real window: drawing, sizing, Take Control, the split).

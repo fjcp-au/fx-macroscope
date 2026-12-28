@@ -30,9 +30,37 @@ struct UnshownShellViewTests {
   @Test func aHiddenHostAloneDropsTheView() {
     let terminal = shell()
     _ = terminal.hostView(in: window)
-    _ = host(terminal, shown: false)
-    ShellTerminalHost.Shown.release(terminal, in: window)
-    #expect(terminal.hostViewCount == 0)
+    let hidden = host(terminal, shown: false)
+    withExtendedLifetime(hidden) {
+      ShellTerminalHost.Shown.release(terminal, in: window)
+      #expect(terminal.hostViewCount == 0)
+    }
+  }
+
+  @Test func aHostHandedAnotherShellFreesTheOldShellsView() {
+    let (old, new) = (shell(), shell())
+    _ = old.hostView(in: window)
+    _ = new.hostView(in: window)
+    let container = host(old, shown: true)
+    ShellTerminalHost.Shown.set(container, terminal: new, window: window, shown: true)
+    withExtendedLifetime(container) {
+      ShellTerminalHost.Shown.release(old, in: window)
+      #expect(old.hostViewCount == 0)
+      ShellTerminalHost.Shown.release(new, in: window)
+      #expect(new.hostViewCount == 1)
+    }
+  }
+
+  @Test func aRefusedShownHostKeepsTheView() {
+    let terminal = shell()
+    let view = terminal.hostView(in: window)
+    let holder = host(terminal, shown: false)
+    let refused = host(terminal, shown: true)
+    ShellTerminalHost.Refused.add(view.view, container: refused, shown: true) { _ in }
+    withExtendedLifetime((holder, refused)) {
+      ShellTerminalHost.Shown.release(terminal, in: window)
+      #expect(terminal.hostViewCount == 1)
+    }
   }
 
   @Test func aHostThatTurnsHiddenDropsTheViewButOneShownKeepsIt() {
@@ -86,9 +114,11 @@ struct UnshownShellViewTests {
     #expect(terminal.hostedView(in: window) == nil)
     #expect(terminal.hostViewCount == 0)
     #expect(terminal.hostView(in: window).screenText().contains("echo hi"))
-    _ = host(terminal, shown: false)
-    ShellTerminalHost.Shown.release(terminal, in: window)
-    #expect(terminal.hostedView(in: window) == nil)
+    let hidden = host(terminal, shown: false)
+    withExtendedLifetime(hidden) {
+      ShellTerminalHost.Shown.release(terminal, in: window)
+      #expect(terminal.hostedView(in: window) == nil)
+    }
     #expect(terminal.hostView(in: window).screenText().contains("echo hi"))
   }
 }
