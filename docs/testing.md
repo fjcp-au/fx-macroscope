@@ -26,7 +26,7 @@
   - **Skip:** applies only while either binary is missing
   - **Released:** fx-macroharness 1.237.0 is public on GitHub (item 050514), with the tarball and SHA256SUMS the step reads
   - **Without a release:** the step warns, and the five stay skipped
-  - **Not yet run:** the first run with the install shows whether they pass
+  - **Run:** 5 of 5 passed on GitHub at 107eb5e (run 52239940514)
 - **Not skipped, under diagnosis:** each stays in the run, so its log shows the cause
   - **Fixed by the runner's setup:** the step "Set the screen and scroll bars as on the Mac" raises the screen to 1920x1080; run 52202339081 then passed the divider and header tests, the width test and `theApprovalsSceneIsDrawn`
   - **Fixed in the test:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
