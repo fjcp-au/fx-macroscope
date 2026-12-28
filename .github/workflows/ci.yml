@@ -77,6 +77,27 @@ jobs:
           EOF
           swift "$RUNNER_TEMP/screen.swift" 2>&1 | tail -40 || true
 
+      # The viewer end-to-end tests run the installed harness and toolbox: take each from its latest public
+      # GitHub release (tarball `<name>-<version>-aarch64-apple-darwin.tar.gz` plus SHA256SUMS, as fx-agents-install does).
+      # A repo with no public release yet (MacroHarness, item 050514) installs nothing, and the tests are skipped below.
+      - name: Install fx-microtoolbox and fx-macroharness from their public releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          for tool in fx-microtoolbox fx-macroharness; do
+            dir="$RUNNER_TEMP/$tool-release"
+            rm -rf "$dir" && mkdir -p "$dir"
+            if gh release download --repo "fjcp-au/$tool" --dir "$dir" --pattern '*-aarch64-apple-darwin.tar.gz' --pattern SHA256SUMS; then
+              (cd "$dir" && shasum -a 256 -c --ignore-missing SHA256SUMS && tar -xzf ./*-aarch64-apple-darwin.tar.gz -C "$HOME/.cargo/bin" "./$tool")
+            else
+              echo "::warning::$tool has no public release; the viewer tests are skipped"
+            fi
+          done
+          "$HOME/.cargo/bin/fx-microtoolbox" --version || true
+          "$HOME/.cargo/bin/fx-macroharness" --version || true
+
       # What the session is, for reading a window test's failure: displays, Reduce Motion, scroll bars.
       - name: Show the session
         run: |
@@ -105,10 +126,13 @@ jobs:
           failed=0
           # Tests the runner can't pass, each with its cause in docs/testing.md; the Mac runs them.
           # test_github_mode.py checks the two lists agree.
+          # Skipped only while the runner lacks either binary (the install step above).
           skips=()
+          if ! { [ -x "$HOME/.cargo/bin/fx-macroharness" ] && [ -x "$HOME/.cargo/bin/fx-microtoolbox" ]; }; then
           for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt eachFormatArrivesAndIsDrawn whatCantBeShownSaysWhy; do
             skips+=(--skip "$name\\(")   # --skip is a regex: end at the bracket, so no longer name matches
           done
+          fi
           if [ -n "$FILTER" ]; then
             swift test --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
             exit $?

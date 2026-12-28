@@ -22,7 +22,8 @@
 - **A test the runner can't pass:** list it here, and run it on the Mac only
 - **Skipped on the runner, with the cause** (a script test checks that `ci.yml` skips exactly these names): the five viewer end-to-end tests, `aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain`, `anHtmlPageIsServedThroughTheSessionWithNothingElseInReach`, `aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt`, `eachFormatArrivesAndIsDrawn` and `whatCantBeShownSaysWhy`
   - **Cause:** they run the installed `fx-macroharness` and `fx-microtoolbox`, which the runner doesn't have ("timed out waiting for the harness's hello to list viewers")
-  - **Not impossible:** installing both on the runner would let them run; that is its own step
+  - **Not impossible:** the step "Install fx-microtoolbox and fx-macroharness from their public releases" downloads each one's latest release (tarball and SHA256SUMS, checked) into `~/.cargo/bin`; the skip applies only while either binary is missing
+  - **Waits on:** fx-macroharness having a public GitHub release (item 050514); until then the step warns and the five stay skipped; the first run after it is public shows whether the five pass
 - **Not skipped, under diagnosis:** each stays in the run, so its log shows the cause
   - **Fixed by the runner's setup:** the step "Set the screen and scroll bars as on the Mac" raises the screen to 1920x1080; run 52202339081 then passed the divider and header tests, the width test and `theApprovalsSceneIsDrawn`
   - **Fixed in the test:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
