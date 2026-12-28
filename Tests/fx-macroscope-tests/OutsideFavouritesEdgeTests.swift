@@ -27,8 +27,10 @@ struct OutsideFavouritesEdgeTests {
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("tmp/142137")
 
-  /// How far the line must differ from Favourites beside it: the runner's light line is #ebebeb
-  /// on a #f0f0f0 column (two levels under `seen`), clear against the list (224501).
+  /// How far the line must differ from Favourites beside it, and how far it must lie outside the two columns'
+  /// colours: the runner's light line is #ebebeb between Favourites #f0f0f0 and a white list (224501, run
+  /// 52214412129: left/right #f0f0f0/#ffffff at the top and foot, #f0f0f0/#f6f7f7 half way; dark #1a1a1a/#282828
+  /// and #1a1a1a/#363636 with a #444444 line).
   static let faint: CGFloat = 0.01
 
   /// At every width Favourites can be dragged to (the human's screenshot: about 121 pt), its
@@ -113,8 +115,11 @@ struct OutsideFavouritesEdgeTests {
         + "\(OutsideTitleBarBandTests.text(right)), edge \(line.map(OutsideTitleBarBandTests.text))\n"
       #expect(
         line.contains {
-          OutsideTitleBarBandTests.distance($0, left) > Self.faint
-            && OutsideTitleBarBandTests.distance($0, right) > OutsideTitleBarBandTests.seen
+          let nearLeft = OutsideTitleBarBandTests.distance($0, left)
+          let nearRight = OutsideTitleBarBandTests.distance($0, right)
+          // Beyond both columns' colours, never between them: a pixel blended across the boundary is no line.
+          return nearLeft > Self.faint && nearRight > OutsideTitleBarBandTests.seen
+            && nearLeft + nearRight > OutsideTitleBarBandTests.distance(left, right) + 2 * Self.faint
         },
         "\(name): no line at Favourites' edge \(edge), y \(y)")
     }

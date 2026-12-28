@@ -85,7 +85,8 @@ def test_ci_yml_is_valid_yaml_with_the_two_inputs_and_a_whole_run_name() -> None
     """
     GitHub refused an unquoted `: ` in run-name (a3192ed), and the text tests above could not see it
     """
-    yaml     = pytest.importorskip("yaml")
+    import yaml
+
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     inputs   = workflow[True]["workflow_dispatch"]["inputs"]
     assert set(inputs) == {"suite", "filter"}
