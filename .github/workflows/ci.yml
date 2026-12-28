@@ -111,6 +111,17 @@ jobs:
           done
           exit $failed
 
+      - name: Keep the pictures the outside tests drew
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name:           test-pictures
+          path: |
+            fx-macroscope/docs/screenshots/tool-chips
+            fx-macroscope/tmp/043519
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Build the debug app
         run: scripts/make-app debug
 

@@ -23,13 +23,19 @@
 - **Skipped on the runner, with the cause** (a script test checks that `ci.yml` skips exactly these names): the five viewer end-to-end tests, `aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain`, `anHtmlPageIsServedThroughTheSessionWithNothingElseInReach`, `aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt`, `eachFormatArrivesAndIsDrawn` and `whatCantBeShownSaysWhy`
   - **Cause:** they run the installed `fx-macroharness` and `fx-microtoolbox`, which the runner doesn't have ("timed out waiting for the harness's hello to list viewers")
   - **Not impossible:** installing both on the runner would let them run; that is its own step
-- **Not skipped, under diagnosis:** the other window tests that failed in run 52188298732 stay in the run, so the next log shows them beside the "Show the session" step (displays, Reduce Motion, scroll bars)
-  - **Known cause, fixed:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
-  - **Found in run 52198470083:** the runner has one 1024x768 virtual screen at scale 1, overlay scrollers, Reduce Motion on
-  - **Screen too small:** the divider and header tests make a window 1600 wide; a column was drawn ending at x = 1024, so the window was cut to the screen and columns were missing (`contentColumns()` found 1 of the shells, or none)
-  - **17 pt misses, cause not known:** `theWholePaneFits` (257 against 240) and `aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast` (clip 17 pt out); the width of a legacy scroll bar, but AppKit reports overlay scrollers, so a legacy bar is a guess and may be wrong
-  - **Tried in the `check` job:** the step "Set the screen and scroll bars as on the Mac" sets `AppleShowScrollBars` to `WhenScrolling` and picks the largest screen mode, printing every mode; the next run shows whether either changed anything; if the 17 pt stays, look elsewhere
-  - **Still unexplained:** the chip pixels (`eachChipStateIsDrawnDistinctlyInLightAndDark`, grey where red is expected), `aLineRunsDownFavouritesEdge`, `theApprovalsSceneIsDrawn`, `theDividerStopsAtTheBanner`, and `QuitAfterWaitTests` (tests there run 50 to 150 s each)
+- **Not skipped, under diagnosis:** each stays in the run, so its log shows the cause
+  - **Fixed by the runner's setup:** the step "Set the screen and scroll bars as on the Mac" raises the screen to 1920x1080; run 52202339081 then passed the divider and header tests, the width test and `theApprovalsSceneIsDrawn`
+  - **Fixed in the test:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
+  - **Why the screen mattered:** the runner has one "Apple Virtual" screen of 1024x768 at scale 1, with overlay scroll bars; tests make windows 1600 wide and a window is cut to the screen
+  - **The 17 pt misses** (`theWholePaneFits`) passed in run 52202339081; whether the screen or the scroll bar setting fixed them is not known
+  - **Still failing in run 52202339081, cause not known:**
+    - `eachChipStateIsDrawnDistinctlyInLightAndDark`: every state reads one grey (0.63) in light and dark
+    - `theDividerStopsAtTheBanner`: the divider pixel equals the pixel 4 pt to its left
+    - `aLineRunsDownFavouritesEdge`: no line found at the edge
+    - `aDoubleClickOnAFavouriteAgentOpensItInANewWindow`: the double click is never seen
+    - `QuitAfterWaitTests.theFakeGetsItsReplyFromTheRunLoop`: hits its 2 minute limit, and the suite takes 418 s
+  - **Probably timing:** `WindowHarnessTests` `anEndingSessionThatEndsInTimeSaysNothingMore` and `aRestartHandsThePaneOverToTheReplacementWithoutEnding` failed, passed and failed again across runs
+  - **Next run:** the step "Keep the pictures the outside tests drew" uploads the saved chip and divider pictures as the artifact `test-pictures`, to show what the runner drew
 
 
 ## Signing
