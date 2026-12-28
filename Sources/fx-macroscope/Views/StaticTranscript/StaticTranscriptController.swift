@@ -682,6 +682,7 @@ final class StaticTranscriptController: NSObject {
     }
     hasApplied = true
     inputsChanged = false
+    WorkCounts.applyRuns += 1
     markedCall = pane.toolCallsPick.markedEntry(in: transcript)
     markedWorking = pane.toolCallsPick.markedWorking
     (views[.working] as? StaticWorkingRow)?.isMarked = markedWorking
@@ -1475,11 +1476,13 @@ extension StaticTranscriptController {
   }
 
   private func callResult(forEntry entryID: Int) -> StaticSharedRows.CallResult {
+    WorkCounts.callDetailReads += 1
     let result = StaticSharedRows.callResult(
       transcript.callDetail(forEntry: entryID), rows: entryRows[entryID] ?? [])
     // The call waiting on the human's answer: the latest call, while an approval is open.
     var approving = false
     if case .approve? = transcript.gate { approving = true }
+    WorkCounts.latestCallReads += 1
     return StaticSharedRows.waiting(
       result, approving: approving, latestCall: transcript.latestCall?.entryID, entry: entryID)
   }
