@@ -91,5 +91,8 @@ struct ListPassStatsCausesTests {
     #expect(stats.causes == ["none": 1])
     stats.note(.milliseconds(1), at: .now, causes: ["idleTick", "mailMarks"])
     #expect(stats.causes == ["none": 1, "idleTick": 1, "mailMarks": 1])
+    // A pass whose causes were not worked out (log above debug, 140642) counts nothing.
+    stats.note(.milliseconds(1), at: .now, causes: nil)
+    #expect(stats.causes == ["none": 1, "idleTick": 1, "mailMarks": 1])
   }
 }

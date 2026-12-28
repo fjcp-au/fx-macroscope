@@ -221,7 +221,6 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     // Timed on a clock that stops while the Mac sleeps, so a pass spanning a sleep isn't logged as
     // minutes long (175721).
     let causes = passCauses()
-    for name in causes.isEmpty ? ["none"] : causes { WorkCounts.passCauses[name, default: 0] += 1 }
     let start = SuspendingClock.now
     let signpost = Responsiveness.signposter.beginInterval("list pass")
     defer { Responsiveness.signposter.endInterval("list pass", signpost) }
@@ -300,7 +299,14 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
   /// which value started it, so the values `track()` watches or `refresh()` reads are compared
   /// with the last pass's (`ListPassSnapshot`). A pass with none changed counts as `none`.
   private var lastSnapshot: ListPassSnapshot?
-  private func passCauses() -> [String] {
+  private func passCauses() -> [String]? {
+    // Worked out only when the log is at debug or below (140642): the snapshot reads every
+    // session's mail, reminders and shells, and the minute's line is its only reader. Else
+    // the pass names no cause, and the line leaves them out.
+    guard let sink = LogCenter.sink, sink.level <= .debug else {
+      lastSnapshot = nil
+      return nil
+    }
     let snapshot = currentSnapshot()
     defer { lastSnapshot = snapshot }
     guard let last = lastSnapshot else { return ["first"] }
@@ -462,23 +468,23 @@ final class ListNavigatorController: NSViewController, NSOutlineViewDataSource, 
     private var longest: Duration = .zero
 
     /// `causes`: what changed since the last pass; none is counted as `none`.
-    mutating func note(_ took: Duration, at when: SuspendingClock.Instant, causes names: [String]) {
+    mutating func note(_ took: Duration, at when: SuspendingClock.Instant, causes names: [String]?) {
       let since = self.since ?? when
       self.since = since
       count += 1
       Self.appWide.note(took)
       if took > .milliseconds(500) {
-        listLog.info(
-          "slow list pass: \(Self.ms(took)) ms, \(Self.causesText(Dictionary(uniqueKeysWithValues: (names.isEmpty ? ["none"] : names).map { ($0, 1) })))")
+        let why = names.map { ", " + Self.causesText(Dictionary(uniqueKeysWithValues: ($0.isEmpty ? ["none"] : $0).map { ($0, 1) })) }
+        listLog.info("slow list pass: \(Self.ms(took)) ms\(why ?? "")")
       }
-      for name in names.isEmpty ? ["none"] : names { causes[name, default: 0] += 1 }
+      if let names { for name in names.isEmpty ? ["none"] : names { causes[name, default: 0] += 1 } }
       total += took
       longest = max(longest, took)
       guard since.duration(to: when) >= Self.span else { return }
       let seconds = Self.seconds(since.duration(to: when))
       listLog.info(
         "list passes: \(count) in \(Int(seconds)) s, \(Self.ms(total / count)) ms each, longest \(Self.ms(longest)) ms"
-          + ", \(Self.causesText(causes))")
+          + (causes.isEmpty ? "" : ", \(Self.causesText(causes))"))
       self = ListPassStats()
     }
 
