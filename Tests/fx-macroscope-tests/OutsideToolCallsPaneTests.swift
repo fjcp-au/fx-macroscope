@@ -115,27 +115,33 @@ struct OutsideToolCallsPaneTests {
     let hosting = NSHostingView(rootView: view)
     window.contentView = hosting
     window.orderFront(nil)
-    try await Task.sleep(for: .milliseconds(400))
-    hosting.layoutSubtreeIfNeeded()
-    _ = try #require(field(holding: "two line 200", in: hosting), "the latest call's output")
+    let shownFirst = try await waitForField(holding: "two line 200", in: hosting) { _ in true }
+    _ = try #require(shownFirst, "the latest call's output")
 
     pane.toolCallsPick.entry = first
-    try await Task.sleep(for: .milliseconds(300))
-    hosting.layoutSubtreeIfNeeded()
-    let picked = try #require(field(holding: "one line 200", in: hosting), "the picked call")
+    let pickedField = try await waitForField(holding: "one line 200", in: hosting, until: isAtTop)
+    let picked = try #require(pickedField, "the picked call")
     #expect(isAtTop(picked), "a picked call shows from its top")
 
     pane.toolCallsPick.entry = nil  // Follow
-    // Up to 20 s for the latest call's field to come back and its scroll to land: Follow rebuilds the
-    // text view, and a slow runner (this test took 145 s in run 52218485485) needs more than a fixed wait.
-    var latest: NSTextView?
+    let latestField = try await waitForField(holding: "two line 200", in: hosting, until: isAtEnd)
+    let latest = try #require(latestField, "the latest call")
+    #expect(isAtEnd(latest), "Follow shows the latest call at its end")
+  }
+
+  /// The field holding `words`, once it is there and `condition` holds, or the last one seen after 20 s.
+  /// A pick or Follow rebuilds the text view, so it is missing for a moment, and a slow runner (this test
+  /// took 145 s in run 52218485485) needs more than a fixed wait.
+  private func waitForField(
+    holding words: String, in hosting: NSView, until condition: (NSTextView) -> Bool
+  ) async throws -> NSTextView? {
+    var found: NSTextView?
     for _ in 0..<80 {
       hosting.layoutSubtreeIfNeeded()
-      latest = field(holding: "two line 200", in: hosting)
-      if let latest, isAtEnd(latest) { break }
+      found = field(holding: words, in: hosting)
+      if let found, condition(found) { break }
       try await Task.sleep(for: .milliseconds(250))
     }
-    let shown = try #require(latest, "the latest call")
-    #expect(isAtEnd(shown), "Follow shows the latest call at its end")
+    return found
   }
 }
