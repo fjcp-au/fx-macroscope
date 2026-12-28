@@ -217,6 +217,8 @@ struct StaticSharedRowsTests {
 
   @Test func aRunningCallTurnsItsSpinner() throws {
     let painted = laid(StaticSharedRows.chip(shell(), state: shellState(.running)))
+    // The Mac's own Reduce Motion would stop the step: the GitHub runner has it on (224501).
+    painted.reducesMotion = { false }
     #expect(painted.drawsSpinner)
     #expect(painted.drawnGlyphs.last?.glyph == .spinner(step: 0))
     #expect(painted.spinnerStep == 0)

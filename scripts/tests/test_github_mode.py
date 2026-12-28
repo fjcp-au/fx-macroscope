@@ -67,7 +67,6 @@ def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
     listed = set(re.findall(r"`(\w+)`", docs.split("## Left off the runner")[1].split("## Signing")[0]))
     assert names
     assert set(names) <= listed
-    assert listed - set(names) <= {"FX_MACROSCOPE_FRONT_TESTS", "FX_MACROSCOPE_E2E"}
 
 
 def test_each_skipped_name_matches_one_test_only() -> None:

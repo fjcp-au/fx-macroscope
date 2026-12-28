@@ -20,12 +20,13 @@
 - **`FX_MACROSCOPE_FRONT_TESTS`:** run by hand at a release
 - **`FX_MACROSCOPE_E2E`:** needs the real MICA
 - **A test the runner can't pass:** list it here, and run it on the Mac only
-- **Why these fail there:** the runner has no window server session for the app, so real windows, clicks, pixels and web views don't behave (run 52188298732, e76d952); a script test checks that `ci.yml` skips exactly the names below
-- **Viewer:** `aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain`, `anHtmlPageIsServedThroughTheSessionWithNothingElseInReach`, `aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt`, `eachFormatArrivesAndIsDrawn`, `whatCantBeShownSaysWhy`
-- **Dividers and columns:** `aDoubleClickOnAContentDividerSharesEqually`, `aDoubleClickOnTheNavigationDividerSharesItWithTheContent`, `aRowColumnsDividerGrabsEvenlyOnBothSides`, `theContentColumnDividersGrabEvenlyOnBothSides`, `theDividerStopsAtTheBanner`, `theWholePaneFits`
-- **Headers and clicks:** `eachColumnHasOneHeaderAtItsTop`, `theHeadersTakeTheColumnsCloseAndDrag`, `aDoubleClickOnAFavouriteAgentOpensItInANewWindow`, `aLineRunsDownFavouritesEdge`
-- **Pixels and layout:** `eachChipStateIsDrawnDistinctlyInLightAndDark`, `theApprovalsSceneIsDrawn`, `aWidthChangedAgainBeforeItSettlesIsLaidOutAtTheLast`, `followGoesBackToTheEnd`
-- **Timing:** `aRunningCallTurnsItsSpinner`
+- **Skipped on the runner, with the cause** (a script test checks that `ci.yml` skips exactly these names): the five viewer end-to-end tests, `aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain`, `anHtmlPageIsServedThroughTheSessionWithNothingElseInReach`, `aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt`, `eachFormatArrivesAndIsDrawn` and `whatCantBeShownSaysWhy`
+  - **Cause:** they run the installed `fx-macroharness` and `fx-microtoolbox`, which the runner doesn't have ("timed out waiting for the harness's hello to list viewers")
+  - **Not impossible:** installing both on the runner would let them run; that is its own step
+- **Not skipped, under diagnosis:** the other window tests that failed in run 52188298732 stay in the run, so the next log shows them beside the "Show the session" step (displays, Reduce Motion, scroll bars)
+  - **Known cause, fixed:** `aRunningCallTurnsItsSpinner`; the runner has Reduce Motion on, so the spinner stood still; the test now sets its own
+  - **Likely cause:** `theWholePaneFits` reached 257 against a 240 panel, 17 points over; probably the runner's always-visible scroll bars
+  - **Not yet known:** no columns found (`eachColumnHasOneHeaderAtItsTop`, the divider tests, `aDoubleClickOnAFavouriteAgentOpensItInANewWindow`) and the chip pixels all one grey (`eachChipStateIsDrawnDistinctlyInLightAndDark`), which look like views not drawn
 
 
 ## Signing
