@@ -181,8 +181,12 @@ struct OutsideWindowColumnsTests {
     let detail = try #require(columns.last).convert(try #require(columns.last).bounds, to: nil)
     let divider = (column1.maxX + detail.minX) / 2
 
-    let under = strip.minY - 30
-    #expect(!Self.alike(pixel(divider, under), pixel(divider - 4, under)), "the divider shows under the banner")
+    // The list beside the divider has striped rows (30 and 46 on the runner, 52 the divider),
+    // so one height can land on a stripe near the divider's grey: look at several.
+    let unders = stride(from: strip.minY - 8, through: strip.minY - 80, by: -6)
+    #expect(
+      unders.contains { !Self.alike(pixel(divider, $0), pixel(divider - 4, $0)) },
+      "the divider shows under the banner")
     for y in [strip.maxY - 2, strip.minY + 3] {
       #expect(
         Self.alike(pixel(divider, y), pixel(divider - 4, y)),

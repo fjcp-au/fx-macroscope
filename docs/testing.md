@@ -32,12 +32,13 @@
     - it read the tag (grey) at 4 pt in, where the code now draws the tag, not the cell fill
     - a failed call is a plain cell (its red cross is the only sign) and a clicked cell looks the same hovered
     - the test now counts red pixels in the mark's box, and expects a clicked cell to ignore hover
-  - **Still failing in run 52205864980, cause not known:**
-    - `theDividerStopsAtTheBanner`: the column left of the divider reads 46, not the 30 the test records, so it is within the test's tolerance of the divider (52)
-    - `aLineRunsDownFavouritesEdge`: no line found at the edge
-    - the next run uploads their pictures (artifact `test-pictures`)
-  - **Tried, for the two suites that pump the run loop by hand:** `QuitAfterWaitTests` (hit its 2 minute limit) and `OutsideFavouriteClickTests` (its posted clicks never finish) now run alone, after the four chunks; beside other suites their timers may starve
-  - **Probably timing:** the two `WindowHarnessTests` that failed in earlier runs passed in run 52205864980
+  - **Run-loop suites alone:** `QuitAfterWaitTests` and `OutsideFavouriteClickTests` now run alone, after the four chunks; in run 52209599778 `QuitAfterWaitTests` passed (it hit its 2 minute limit beside other suites), so their timers starved
+  - **Run 52209599778, banner divider:** the saved picture shows the list beside the divider has striped rows (30 and 46); the divider (52) is within the test's tolerance of a 46 stripe; the test now looks at several heights
+  - **Run 52209599778, the other tests:**
+    - the double-click test posts its events from a timer; a slow runner ticked it late and the events were never dispatched, so the pump now runs until the last release is handled
+    - the Follow test slept a fixed 300 ms for the scroll; it now waits up to 10 s
+  - **Still failing, cause not known:** `aLineRunsDownFavouritesEdge`, light appearance, all three heights: no line at Favourites' edge; the next run uploads its pictures and colour notes (artifact `test-pictures`, `tmp/044406`)
+  - **Timing:** the two `WindowHarnessTests` that failed in earlier runs passed in the last two
 
 
 ## Signing

@@ -126,9 +126,13 @@ struct OutsideToolCallsPaneTests {
     #expect(isAtTop(picked), "a picked call shows from its top")
 
     pane.toolCallsPick.entry = nil  // Follow
-    try await Task.sleep(for: .milliseconds(300))
-    hosting.layoutSubtreeIfNeeded()
-    let latest = try #require(field(holding: "two line 200", in: hosting), "the latest call")
+    // Up to 10 s for the scroll to land: a slow runner needs more than a fixed 300 ms.
+    var latest = try #require(field(holding: "two line 200", in: hosting), "the latest call")
+    for _ in 0..<40 where !isAtEnd(latest) {
+      try await Task.sleep(for: .milliseconds(250))
+      hosting.layoutSubtreeIfNeeded()
+      latest = try #require(field(holding: "two line 200", in: hosting), "the latest call")
+    }
     #expect(isAtEnd(latest), "Follow shows the latest call at its end")
   }
 }

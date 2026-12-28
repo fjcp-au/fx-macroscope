@@ -129,8 +129,12 @@ struct OutsideFavouriteClickTests {
     defer { timer.invalidate() }
     CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
       MainActor.assumeIsolated {
-        let end = Date(timeIntervalSinceNow: 0.6)
-        while Date() < end {
+        // Until the last release has been posted and handled: a slow runner's timer ticks
+        // late, and an event posted after the pump ended is never dispatched.
+        let end = Date(timeIntervalSinceNow: 5)
+        var finished: Date?
+        while Date() < end && !(finished.map { Date() > $0 } ?? false) {
+          if poster.done && finished == nil { finished = Date(timeIntervalSinceNow: 0.3) }
           if let next = NSApp.nextEvent(
             matching: .any, until: Date(timeIntervalSinceNow: 0.01), inMode: .default,
             dequeue: true)
