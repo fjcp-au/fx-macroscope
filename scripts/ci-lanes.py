@@ -16,6 +16,8 @@ ROOT:       Path = Path(__file__).resolve().parent.parent
 LANES_FILE: Path = ROOT / ".github" / "ci-lanes.json"
 TESTS_DIR:  Path = ROOT / "Tests"
 REST:       str  = "rest"
+# the rest lane runs its suites in letter chunks, one after another: one whole run starves the run loop (224501)
+CHUNKS:     list[str] = [r"\.[A-C]", r"\.[D-L]", r"\.[M-R]", r"\.[S-Z]"]
 GATE_LINE:  re.Pattern[str] = re.compile(r"gate-held (\w+) ([0-9.]+)")
 SUITE_DECL: re.Pattern[str] = re.compile(r"(?:final\s+|private\s+|fileprivate\s+|package\s+|public\s+)*(?:struct|class|enum|actor)\s+(\w+)")
 
@@ -45,11 +47,11 @@ class Lanes:
 
     def plan(self, filter: str) -> list[dict[str, str]]:
         if filter:
-            return [{"name": "filter", "filter": filter, "skip": "", "alone": ""}]
+            return [{"name": "filter", "filter": filter, "chunks": filter, "skip": "", "alone": ""}]
         listed = self.listed()
-        entries = [{"name": lane["name"], "filter": one_of(lane["suites"]), "skip": one_of(self.alone), "alone": ""}
+        entries = [{"name": lane["name"], "filter": one_of(lane["suites"]), "chunks": one_of(lane["suites"]), "skip": one_of(self.alone), "alone": ""}
                    for lane in self.lanes]
-        entries.append({"name": REST, "filter": ".", "skip": one_of(listed + self.alone), "alone": "|".join(self.alone)})
+        entries.append({"name": REST, "filter": ".", "chunks": "\n".join(CHUNKS), "skip": one_of(listed + self.alone), "alone": "|".join(self.alone)})
         return entries
 
 
