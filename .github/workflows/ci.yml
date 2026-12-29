@@ -34,13 +34,33 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
 
 jobs:
-  check:
+  # Splits the tests into lanes, one Mac each (124657): .github/ci-lanes.json, made into a matrix by
+  # scripts/ci-lanes.py (stdlib only, so the runner's own python3 runs it). A `filter` run is one lane.
+  plan:
     if: inputs.suite == 'check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          FILTER: ${{ inputs.filter }}
+        run: python3 -I scripts/ci-lanes.py --filter "$FILTER" >> "$GITHUB_OUTPUT"
+
+  # One job per lane, side by side; the run passes only if every lane does. Each restores the saved build
+  # (111103) and runs its own suites. Only the `rest` lane runs the suites alone, saves the build and makes the app.
+  check:
+    needs: plan
+    if: inputs.suite == 'check'
+    name: check ${{ matrix.name }}
     runs-on: xcode-27
     timeout-minutes: 90
-    env:
-      # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
-      ALONE: 'QuitAfterWaitTests|OutsideFavouriteClickTests|OutsideToolCallsPaneTests'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
         working-directory: fx-macroscope
@@ -129,10 +149,9 @@ jobs:
           command -v fx-microtoolbox || echo 'fx-microtoolbox: not installed'
 
       # Each step is one bar of docs/plans/macroscope-test-flow-live.svg (113010): the live diagram matches on
-      # these exact names. Tests run in chunks by the suite's first letter, as `swift-test` does on the Mac (202904):
-      # one whole run starves the run loop, and the tests that wait on it fail on their time limits. A failed chunk
-      # leaves the later ones running; the last step fails if any did. Each chunk's regex must equal one in
-      # SUITE_CHUNKS in swift-test.py: scripts/tests/test_github_mode.py checks it. The skip list is scripts/test-skips.
+      # these exact names. Each lane runs the suites its matrix entry names (scripts/ci-lanes.py); the window-test suites
+      # wait one at a time at OutsideWindowGate, so they are spread over the lanes. A failed step leaves the next running;
+      # the last step fails if any did. The skip list is scripts/test-skips.
       - name: Resolve packages
         run: swift package resolve --scratch-path tmp/swift-build
 
@@ -142,76 +161,41 @@ jobs:
           swift build --build-tests --scratch-path tmp/swift-build
           echo "tests listed: $(swift test list --skip-build --scratch-path tmp/swift-build 2>/dev/null | wc -l | tr -d ' ')"
 
-      - uses: ./fx-macroscope/.github/actions/build-reuse/save
+      # One lane saves: all of them build the same tree, and a second save of a taken key only warns.
+      - if: ${{ matrix.name == 'rest' || matrix.name == 'filter' }}
+        uses: ./fx-macroscope/.github/actions/build-reuse/save
 
-      - name: Tests (filter)
-        if: ${{ inputs.filter != '' }}
-        env:
-          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
-          FX_MACROSCOPE_REQUIRE_SSH:    '1'
-          FILTER:                       ${{ inputs.filter }}
-        run: |
-          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --skip-build --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
-
-      - name: Tests A-C
-        id: chunk-a-c
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+      - name: Tests
+        id: tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
+          FILTER:                       ${{ matrix.filter }}
+          SKIP:                         ${{ matrix.skip }}
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[A-C]' "${skips[@]}" --skip "$ALONE"
-
-      - name: Tests D-L
-        id: chunk-d-l
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
-        continue-on-error: true
-        env:
-          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
-          FX_MACROSCOPE_REQUIRE_SSH:    '1'
-        run: |
-          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[D-L]' "${skips[@]}" --skip "$ALONE"
-
-      - name: Tests M-R
-        id: chunk-m-r
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
-        continue-on-error: true
-        env:
-          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
-          FX_MACROSCOPE_REQUIRE_SSH:    '1'
-        run: |
-          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[M-R]' "${skips[@]}" --skip "$ALONE"
-
-      - name: Tests S-Z
-        id: chunk-s-z
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
-        continue-on-error: true
-        env:
-          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
-          FX_MACROSCOPE_REQUIRE_SSH:    '1'
-        run: |
-          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[S-Z]' "${skips[@]}" --skip "$ALONE"
+          args=(--filter "$FILTER")
+          if [ -n "$SKIP" ]; then args+=(--skip "$SKIP"); fi
+          swift test --skip-build --scratch-path tmp/swift-build "${args[@]}" "${skips[@]}"
 
       # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
+      # Only the rest lane has any (its matrix entry's `alone`); it runs them after its main pass, on their own.
       - name: Suites run alone
         id: alone
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.alone != '' }}
         continue-on-error: true
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
+          ALONE:                        ${{ matrix.alone }}
         run: swift test --skip-build --scratch-path tmp/swift-build --filter "$ALONE"
 
       - name: Fail if any test step failed
-        if: ${{ !cancelled() && inputs.filter == '' }}
+        if: ${{ !cancelled() }}
         run: |
-          outcomes="${{ steps.chunk-a-c.outcome }} ${{ steps.chunk-d-l.outcome }} ${{ steps.chunk-m-r.outcome }} ${{ steps.chunk-s-z.outcome }} ${{ steps.alone.outcome }}"
+          outcomes="${{ steps.tests.outcome }} ${{ steps.alone.outcome }}"
           echo "test steps: $outcomes"
           [[ "$outcomes" != *failure* ]]
 
@@ -219,7 +203,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name:           test-pictures
+          name:           test-pictures-${{ matrix.name }}
           path: |
             fx-macroscope/tmp/044406
             fx-macroscope/tmp/*.png
@@ -228,14 +212,14 @@ jobs:
           retention-days: 3
 
       - name: Build the debug app
-        if: inputs.filter == ''
+        if: ${{ matrix.name == 'rest' }}
         run: scripts/make-app debug
 
       - name: Zip the app
-        if: inputs.filter == ''
+        if: ${{ matrix.name == 'rest' }}
         run: ditto -c -k --keepParent tmp/FXMacroscope-dev.app tmp/FXMacroscope-dev.zip
 
-      - if: inputs.filter == ''
+      - if: ${{ matrix.name == 'rest' }}
         uses: actions/upload-artifact@v4
         with:
           name:           FXMacroscope-dev
