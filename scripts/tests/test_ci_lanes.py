@@ -39,7 +39,14 @@ def test_the_plan_is_four_lanes_and_the_rest() -> None:
 
 
 def test_a_filter_makes_one_lane_with_no_skips() -> None:
-    assert FILE.plan("Foo") == [{"name": "filter", "filter": "Foo", "skip": "", "alone": ""}]
+    assert FILE.plan("Foo") == [{"name": "filter", "filter": "Foo", "chunks": "Foo", "skip": "", "alone": ""}]
+
+
+def test_only_the_rest_lane_runs_in_letter_chunks_one_after_another() -> None:
+    plan = {each["name"]: each for each in FILE.plan("")}
+    assert plan["rest"]["chunks"].split("\n") == ci_lanes.CHUNKS
+    assert all(each["chunks"] == each["filter"] for name, each in plan.items() if name != "rest")
+    assert sum(1 for chunk in ci_lanes.CHUNKS if re.search(chunk, ".SomeNewUnitTests/aTest()")) == 1
 
 
 def test_each_gated_suite_runs_once_and_the_alone_ones_in_rest_only() -> None:
