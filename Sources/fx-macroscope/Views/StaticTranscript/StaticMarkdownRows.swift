@@ -759,7 +759,7 @@ enum StaticMarkdownLayout {
   static var secondarySize: CGFloat { CGFloat(MacTranscriptStyle.style.secondarySize) }
   static var bodyFont: NSFont { .systemFont(ofSize: bodySize) }
   static var secondaryFont: NSFont { .systemFont(ofSize: secondarySize) }
-  static var codeFont: NSFont { .systemFont(ofSize: bodySize) }
+  static var codeFont: NSFont { .monospacedSystemFont(ofSize: bodySize, weight: .regular) }
   static var rateFont: NSFont { .monospacedDigitSystemFont(ofSize: secondarySize, weight: .regular) }
   static func headingWeight(level: Int) -> NSFont.Weight {
     TranscriptStyle.headingWeight(level: level) == .bold ? .bold : .semibold

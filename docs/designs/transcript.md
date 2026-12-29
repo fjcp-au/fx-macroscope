@@ -9,7 +9,7 @@ Part of MACS's [functional design](../functional-design.md) and [technical desig
 
 - **The transcript as messages** (113518; arch's [design](../../../fx-agents-arch/docs/designs/2026-12-23-113518-transcript-messages-look-design.md); the look is the locked-in mockup; this replaces the selection and chip bullets below where they differ):
   - every entry is a full-width cell: the agent's text in a rounded cell in the tool-call grey with white text (`StaticAnswerRow`), a tool call or a note a cell with a tag, its details and a result mark (`StaticSharedRows.chip`, `.line`)
-  - one typeface and one size: the body font; the former fixed-width fonts (`mono`, `secondaryMono`) are deleted (020349), and the shown card's plain text is set in the body font too
+  - one typeface and one size: the body font; the former fixed-width fonts (`mono`, `secondaryMono`) are deleted (020349), except that a fenced code block in rendered markdown (transcript and file viewer) is fixed width (`StaticMarkdownLayout.codeFont`, 022401); and the shown card's plain text is set in the body font too
   - the transcript selects no text (`StaticSelectionController.isEnabled` is false); text is selected in the Details panel
   - a click on any entry picks it for the Details panel (`StaticClickTarget.callDetails`); a link in text keeps its click; a tool call's file and shell lines open the call, not a viewer
   - the pointer is the hand over every entry, and over the gaps between entries (020349): see "The pointing hand" below
