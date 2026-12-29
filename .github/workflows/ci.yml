@@ -145,7 +145,7 @@ jobs:
           FILTER:                       ${{ inputs.filter }}
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
+          swift test --skip-build --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
 
       - name: Tests A-C
         id: chunk-a-c
@@ -156,7 +156,7 @@ jobs:
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --scratch-path tmp/swift-build --filter '\.[A-C]' "${skips[@]}" --skip "$ALONE"
+          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[A-C]' "${skips[@]}" --skip "$ALONE"
 
       - name: Tests D-L
         id: chunk-d-l
@@ -167,7 +167,7 @@ jobs:
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --scratch-path tmp/swift-build --filter '\.[D-L]' "${skips[@]}" --skip "$ALONE"
+          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[D-L]' "${skips[@]}" --skip "$ALONE"
 
       - name: Tests M-R
         id: chunk-m-r
@@ -178,7 +178,7 @@ jobs:
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --scratch-path tmp/swift-build --filter '\.[M-R]' "${skips[@]}" --skip "$ALONE"
+          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[M-R]' "${skips[@]}" --skip "$ALONE"
 
       - name: Tests S-Z
         id: chunk-s-z
@@ -189,7 +189,7 @@ jobs:
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          swift test --scratch-path tmp/swift-build --filter '\.[S-Z]' "${skips[@]}" --skip "$ALONE"
+          swift test --skip-build --scratch-path tmp/swift-build --filter '\.[S-Z]' "${skips[@]}" --skip "$ALONE"
 
       # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
       - name: Suites run alone
@@ -199,7 +199,7 @@ jobs:
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
-        run: swift test --scratch-path tmp/swift-build --filter "$ALONE"
+        run: swift test --skip-build --scratch-path tmp/swift-build --filter "$ALONE"
 
       - name: Fail if any test step failed
         if: ${{ !cancelled() && inputs.filter == '' }}
