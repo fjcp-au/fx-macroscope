@@ -38,7 +38,15 @@ package struct OutsideWindowsTrait: SuiteTrait, TestTrait, TestScoping {
     // running test case holds the gate.
     guard testCase != nil else { return try await function() }
     let startsApp = startsApp
+    // The suite is the test's first name component; `scripts/ci-lanes.py --rebalance` sums the lines (124657).
+    let suite = test.id.nameComponents.first ?? test.name
     try await OutsideWindowGate.shared.run {
+      let start = ContinuousClock.now
+      defer {
+        let held = start.duration(to: .now).components
+        let seconds = Double(held.seconds) + Double(held.attoseconds) / 1e18
+        print("gate-held \(suite) \((seconds * 1000).rounded() / 1000)")
+      }
       // Under the app's own loop, so a stray stop can't end the run (`OutsideAppRun`).
       // Started inside the gate: the start is a run-loop block that runs `NSApp.run()`, and
       // a test that nests the run loop while it waits (`QuitAfterWaitTests`) would drain
