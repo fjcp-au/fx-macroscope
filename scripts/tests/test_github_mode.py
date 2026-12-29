@@ -86,6 +86,8 @@ def test_only_the_rest_lane_makes_the_app() -> None:
     sys.modules[spec.name] = ci_lanes
     spec.loader.exec_module(ci_lanes)
 
+    assert ci_lanes.CHUNKS == swift_test.SUITE_CHUNKS
+
     rest   = ci_lanes.REST
     filter = ci_lanes.Lanes.from_file(ci_lanes.LANES_FILE).plan("x")[0]["name"]
     steps  = {each["name"]: each for each in ci_steps() if "name" in each}
