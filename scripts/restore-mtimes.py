@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.9"
 # ///
 """Keep the build tool from rebuilding unchanged files after a fresh checkout (111103).
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -90,8 +91,6 @@ def test_a_missing_or_damaged_list_changes_nothing(repo: Path, tmp_path: Path, c
 
 def test_the_command_line_saves_and_restores(repo: Path, tmp_path: Path) -> None:
     times = tmp_path / "t" / "times.json"
-    assert mod.main.__module__
-    import sys
     argv = sys.argv
     try:
         sys.argv = ["x", "--root", str(repo), "--save", str(times)]
