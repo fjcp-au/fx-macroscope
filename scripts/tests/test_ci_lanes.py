@@ -38,6 +38,11 @@ def test_the_plan_is_four_lanes_and_the_rest() -> None:
     assert plan[4]["alone"] == "|".join(FILE.alone)
 
 
+def lanes_running(plan: list[dict[str, str]], test_id: str) -> list[str]:
+    return [each["name"] for each in plan
+            if any(re.search(chunk, test_id) for chunk in each["chunks"].split("\n")) and not re.search(each["skip"] or "(?!)", test_id)]
+
+
 def test_a_filter_makes_one_lane_with_no_skips() -> None:
     assert FILE.plan("Foo") == [{"name": "filter", "filter": "Foo", "chunks": "Foo", "skip": "", "alone": ""}]
 
@@ -52,7 +57,7 @@ def test_only_the_rest_lane_runs_in_letter_chunks_one_after_another() -> None:
 def test_each_gated_suite_runs_once_and_the_alone_ones_in_rest_only() -> None:
     plan = FILE.plan("")
     for suite in GATED:
-        runs = [each["name"] for each in plan if re.search(each["filter"], f".{suite}/aTest()") and not re.search(each["skip"] or "(?!)", f".{suite}/aTest()")]
+        runs = lanes_running(plan, f".{suite}/aTest()")
         alone = [each["name"] for each in plan if each["alone"] and suite in each["alone"].split("|")]
         assert len(runs) + len(alone) == 1, (suite, runs, alone)
         assert (alone == ["rest"]) == (suite in FILE.alone)
@@ -61,7 +66,7 @@ def test_each_gated_suite_runs_once_and_the_alone_ones_in_rest_only() -> None:
 def test_a_suite_on_no_lane_falls_to_rest() -> None:
     plan = FILE.plan("")
     name = ".SomeNewUnitTests/aTest()"
-    runs = [each["name"] for each in plan if re.search(each["filter"], name) and not re.search(each["skip"] or "(?!)", name)]
+    runs = lanes_running(plan, name)
     assert runs == ["rest"]
 
 
