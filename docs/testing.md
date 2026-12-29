@@ -7,8 +7,13 @@
 ## The workflow
 
 - **Started by hand only** (`workflow_dispatch`), never on a push; label `xcode-27`, `DEVELOPER_DIR` pinned
-- **Input `suite`:** `check` (the default) or `release`
+- **Input `suite`:** `check` (the default), `release` or `cache`
 - **`check`:** ssh to localhost on (a verbose `ssh` check in the log), then both suites (`FX_MACROSCOPE_OUTSIDE_TESTS=1`, `FX_MACROSCOPE_REQUIRE_SSH=1`), then `scripts/make-app debug`; the app goes up as a `ditto` zip, kept 7 days
+- **The build is reused (111103):** the composite action `.github/actions/build-reuse` restores the nearest earlier `tmp/swift-build` from Actions' cache (key: Xcode path, `Package.resolved` hash, commit), puts each unchanged file's saved date back (`scripts/restore-mtimes.py`, by SHA-256), runs `swift build --build-tests`, and saves the folder
+  - **A failing build is never saved;** `release` never restores
+  - **Input `no-cache`:** true skips the restore, for a suspected bad cache; `github-run` can't pass it, so it is set on the Actions page
+  - **Suite `cache`:** build and save only, no tests; start it on `main` after a merge (`github-run start --repo fx-macroscope --ref main --suite cache`), since a branch reads only its own entries and `main`'s
+  - **Entries** unused for 7 days are dropped; the repository's limit is 10 GB
 - **The tests run in four chunks,** by the first letter of the suite (the same filters as `swift-test`'s `SUITE_CHUNKS`): one whole run starved the run loop and the first GitHub run (52184422323) failed tests on their time limits (224501)
 - **Every chunk runs,** so the log shows each one's result; the step fails if any chunk failed
 - **`release`:** on a tag `v*` only (a release run on another ref fails); the one job that names `environment: signing`; `scripts/make-app release`, zipped the same way

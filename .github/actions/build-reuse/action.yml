@@ -1,0 +1,52 @@
+name: Build, reusing the last build (111103)
+description: >
+  Restores the nearest earlier Swift build folder, puts each unchanged file's old date back, builds
+  (so only changed files compile) and saves the folder. Run it after checkout into `fx-macroscope/`.
+
+inputs:
+  no-cache:
+    description: 'true skips the restore: a full build from scratch'
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        echo "prefix=swift-build-$DEVELOPER_DIR-${{ hashFiles('fx-macroscope/Package.resolved') }}-" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      if: inputs.no-cache != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path:         fx-macroscope/tmp/swift-build
+        key:          ${{ steps.key.outputs.prefix }}${{ github.sha }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    - name: Put the saved file dates back
+      if: steps.restore.outputs.cache-matched-key != ''
+      shell: bash
+      working-directory: fx-macroscope
+      run: python3 -I scripts/restore-mtimes.py --restore tmp/swift-build/source-times.json
+
+    - name: Build (the tests' build, kept for the next run)
+      id: build
+      shell: bash
+      working-directory: fx-macroscope
+      run: |
+        mkdir -p tmp
+        swift build --build-tests --scratch-path tmp/swift-build
+        echo "tests listed: $(swift test list --skip-build --scratch-path tmp/swift-build 2>/dev/null | wc -l | tr -d ' ')"
+
+    - name: Record the file dates for the next run
+      shell: bash
+      working-directory: fx-macroscope
+      run: python3 -I scripts/restore-mtimes.py --save tmp/swift-build/source-times.json
+
+    # A failing build never gets here, so a broken build is never saved; a failing test cannot skip it.
+    # A rerun on the same commit finds the key taken: the save warns and the run goes on.
+    - uses: actions/cache/save@v4
+      with:
+        path: fx-macroscope/tmp/swift-build
+        key:  ${{ steps.key.outputs.prefix }}${{ github.sha }}

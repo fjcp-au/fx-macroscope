@@ -89,7 +89,8 @@ def test_ci_yml_is_valid_yaml_with_the_two_inputs_and_a_whole_run_name() -> None
 
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     inputs   = workflow[True]["workflow_dispatch"]["inputs"]
-    assert set(inputs) == {"suite", "filter"}
+    assert set(inputs) == {"suite", "filter", "no-cache"}
+    assert inputs["suite"]["options"] == ["check", "release", "cache"]
     assert "inputs.filter" in workflow["run-name"] and " filter: {0}" in workflow["run-name"]
 
 

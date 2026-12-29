@@ -2,7 +2,8 @@ name: ci
 
 # Started by hand (or by `ci-run`), never on a push (094501, 132229's shape). The Xcode path is
 # the laptop's Xcode, pinned. Suites: `check` (both test suites and a debug build) and
-# `release` (a signed release build, on a tag only).
+# `release` (a signed release build, on a tag only) and `cache` (build only, to keep `main`'s build fresh;
+# start it on main after a merge, 111103).
 #
 # Left off the runner: FX_MACROSCOPE_FRONT_TESTS (run at release by hand) and
 # FX_MACROSCOPE_E2E (needs the real MICA).
@@ -14,8 +15,12 @@ on:
       suite:
         description: The suite to run
         type:        choice
-        options:     [check, release]
+        options:     [check, release, cache]
         default:     check
+      no-cache:
+        description: Build from scratch: skip restoring the kept build (check and cache; for a suspected bad cache)
+        type:        boolean
+        default:     false
       filter:
         description: Only the tests this `swift test --filter` regex names, with no app build (check only; empty runs everything)
         type:        string
@@ -41,6 +46,10 @@ jobs:
         with:
           path: fx-macroscope
           fetch-depth: 0   # stamp-version reads the tags and the commit count
+
+      - uses: ./fx-macroscope/.github/actions/build-reuse
+        with:
+          no-cache: ${{ inputs.no-cache }}
 
       - name: Turn on ssh to localhost
         run: |
@@ -175,6 +184,21 @@ jobs:
           name:           FXMacroscope-dev
           path:           fx-macroscope/tmp/FXMacroscope-dev.zip
           retention-days: 7
+
+  # Builds and saves the build, no tests and no app: a branch's first run restores main's entry (111103).
+  cache:
+    if: inputs.suite == 'cache'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fx-macroscope
+          fetch-depth: 0
+
+      - uses: ./fx-macroscope/.github/actions/build-reuse
+        with:
+          no-cache: ${{ inputs.no-cache }}
 
   # A release run on anything but a v* tag would skip every job and go green with no app.
   release-needs-a-tag:
