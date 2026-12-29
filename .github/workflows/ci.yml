@@ -50,7 +50,10 @@ jobs:
           path: fx-macroscope
           fetch-depth: 0   # stamp-version reads the tags and the commit count
 
-      - uses: ./fx-macroscope/.github/actions/build-reuse
+      # The restore, the build and the save are separate top-level steps, so the live diagram sees the build's time
+      # in the Build step (a composite action shows as one step). 111103's guarantees hold: no save after a failed
+      # build, and no-cache skips the restore.
+      - uses: ./fx-macroscope/.github/actions/build-reuse/restore
         with:
           no-cache: ${{ inputs.no-cache }}
 
@@ -136,6 +139,8 @@ jobs:
       - name: Build
         id: build
         run: swift build --build-tests --scratch-path tmp/swift-build
+
+      - uses: ./fx-macroscope/.github/actions/build-reuse/save
 
       - name: Tests (filter)
         if: ${{ inputs.filter != '' }}
@@ -246,9 +251,19 @@ jobs:
           path: fx-macroscope
           fetch-depth: 0
 
-      - uses: ./fx-macroscope/.github/actions/build-reuse
+      - uses: ./fx-macroscope/.github/actions/build-reuse/restore
         with:
           no-cache: ${{ inputs.no-cache }}
+
+      - name: Resolve packages
+        working-directory: fx-macroscope
+        run: swift package resolve --scratch-path tmp/swift-build
+
+      - name: Build
+        working-directory: fx-macroscope
+        run: swift build --build-tests --scratch-path tmp/swift-build
+
+      - uses: ./fx-macroscope/.github/actions/build-reuse/save
 
   # A release run on anything but a v* tag would skip every job and go green with no app.
   release-needs-a-tag:

@@ -9,7 +9,10 @@
 - **Started by hand only** (`workflow_dispatch`), never on a push; label `xcode-27`, `DEVELOPER_DIR` pinned
 - **Input `suite`:** `check` (the default), `release` or `cache`
 - **`check`:** ssh to localhost on (a verbose `ssh` check in the log), then both suites (`FX_MACROSCOPE_OUTSIDE_TESTS=1`, `FX_MACROSCOPE_REQUIRE_SSH=1`), then `scripts/make-app debug`; the app goes up as a `ditto` zip, kept 7 days
-- **The build is reused (111103):** the composite action `.github/actions/build-reuse` restores the nearest earlier `tmp/swift-build` from Actions' cache (key: Xcode path, `Package.resolved` hash, commit), puts each unchanged file's saved date back (`scripts/restore-mtimes.py`, by SHA-256), runs `swift build --build-tests`, and saves the folder
+- **The build is reused (111103):** two composite actions in `.github/actions/build-reuse/` bracket the build steps
+  - **`restore`:** takes the nearest earlier `tmp/swift-build` from Actions' cache (key: Xcode path, `Package.resolved` hash, commit), then puts each unchanged file's saved date back (`scripts/restore-mtimes.py`, by SHA-256)
+  - **The build:** `Resolve packages` and `Build` are top-level steps of the job, so the live diagram sees the build time in the `Build` step (a composite action shows as one step)
+  - **`save`:** records the dates and saves the folder, right after `Build`
   - **A failing build is never saved;** `release` never restores
   - **Input `no-cache`:** true skips the restore, for a suspected bad cache; `github-run` can't pass it, so it is set on the Actions page
   - **Suite `cache`:** build and save only, no tests; start it on `main` after a merge (`github-run start --repo fx-macroscope --ref main --suite cache`), since a branch reads only its own entries and `main`'s

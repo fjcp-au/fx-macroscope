@@ -78,6 +78,20 @@ def test_ci_has_the_steps_the_live_diagram_matches_on_in_order() -> None:
     assert [each for each in names if each in wanted] == wanted
 
 
+def test_the_build_is_a_top_level_step_between_the_restore_and_the_save() -> None:
+    import yaml
+
+    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    for job in ("check", "cache"):
+        marks = [each.get("name") or each["uses"].rsplit("/", 1)[-1] for each in jobs[job]["steps"]]
+        order = [each for each in marks if each in ("restore", "Resolve packages", "Build", "save")]
+        assert order == ["restore", "Resolve packages", "Build", "save"], job
+    check = [each.get("name") or each["uses"].rsplit("/", 1)[-1] for each in jobs["check"]["steps"]]
+    assert check.index("save") < check.index("Tests (filter)")
+    for kind in ("restore", "save"):
+        assert (ROOT / ".github" / "actions" / "build-reuse" / kind / "action.yml").is_file()
+
+
 def test_a_failed_chunk_lets_the_later_ones_run_and_the_last_step_fails() -> None:
     steps  = {each["name"]: each for each in ci_steps() if "name" in each}
     chunks = [steps[each] for each in ("Tests A-C", "Tests D-L", "Tests M-R", "Tests S-Z", "Suites run alone")]

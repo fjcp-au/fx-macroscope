@@ -1,0 +1,24 @@
+name: Save the build for the next run (111103)
+description: >
+  Records each file's date and saves the Swift build folder. Run it after the build steps, in a job
+  that restored with `build-reuse/restore`; the key is the same.
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        echo "prefix=swift-build-$DEVELOPER_DIR-${{ hashFiles('fx-macroscope/Package.resolved') }}-" >> "$GITHUB_OUTPUT"
+
+    - name: Record the file dates for the next run
+      shell: bash
+      working-directory: fx-macroscope
+      run: python3 -I scripts/restore-mtimes.py --save tmp/swift-build/source-times.json
+
+    # A failing build never gets here, so a broken build is never saved; a failing test cannot skip it.
+    # A rerun on the same commit finds the key taken: the save warns and the run goes on.
+    - uses: actions/cache/save@v4
+      with:
+        path: fx-macroscope/tmp/swift-build
+        key:  ${{ steps.key.outputs.prefix }}${{ github.sha }}
