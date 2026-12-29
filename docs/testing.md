@@ -17,13 +17,15 @@
   - **Input `no-cache`:** true skips the restore, for a suspected bad cache; `github-run` can't pass it, so it is set on the Actions page
   - **Suite `cache`:** build and save only, no tests; start it on `main` after a merge (`github-run start --repo fx-macroscope --ref main --suite cache`), since a branch reads only its own entries and `main`'s
   - **Entries** unused for 7 days are dropped; the repository's limit is 10 GB
-- **The tests run in four chunks,** by the first letter of the suite (the same filters as `swift-test`'s `SUITE_CHUNKS`): one whole run starved the run loop and the first GitHub run (52184422323) failed tests on their time limits (224501)
-- **Every chunk runs,** so the log shows each one's result
-  - **a chunk is a step of its own:** `Tests A-C` to `Tests S-Z`, then `Suites run alone`, after `Resolve packages` and `Build` (113010)
-  - **no step builds:** each test step runs `swift test --skip-build`, so the build is `Build`'s
-  - **a failed chunk** lets the later ones run; the last step, `Fail if any test step failed`, fails the run
-  - **the step names** are what the live test-flow diagram matches on: rename one only with that diagram's generator
-  - **the skip list** is `scripts/test-skips`, called by each test step
+- **The tests run in five lanes, side by side on five Macs** (124657): the window-test suites wait one at a time at `OutsideWindowGate`, so one Mac spent 12 minutes on them
+  - **`.github/ci-lanes.json`** lists four lanes of suites and the suites that run alone; the fifth lane, `rest`, runs every suite no lane names, so a new suite is never dropped, and runs the alone suites after its main pass
+  - **`scripts/ci-lanes.py`** makes the job matrix; a run with a `filter` is one lane on one Mac
+  - **Each lane** restores the saved build and runs only its suites; the run fails if any lane fails
+  - **Re-balance:** each test case prints `gate-held <suite> <seconds>` when it leaves the gate; save a run's log and run `scripts/ci-lanes.py --rebalance LOG`, which rewrites the lanes by greedy packing and warns of a suite longer than a lane
+  - **A new window-test suite** (`.outsideWindows`) must be placed in a lane or the alone list: `test_ci_lanes.py` fails until it is
+  - **`swift-test`'s `SUITE_CHUNKS`** (four letter chunks) stay for the Mac's own `local` runs; the first GitHub run (52184422323) had failed tests on their time limits when everything ran in one go (224501)
+  - **No step builds:** each lane's test step runs `swift test --skip-build`; `Build` is the restore and the build before it (113010)
+  - **The skip list** is `scripts/test-skips`, called by each lane's test step
 - **`release`:** on a tag `v*` only (a release run on another ref fails); the one job that names `environment: signing`; `scripts/make-app release`, zipped the same way
 - **The zip:** an artifact loses the executable bit, so the app is zipped with `ditto -c -k --keepParent`
 
@@ -50,7 +52,7 @@
     - a failed call is a plain cell (its red cross is the only sign) and a clicked cell looks the same hovered
     - the test now counts red pixels in the mark's box, and expects a clicked cell to ignore hover
   - **Follow test (run 52218485485, full run at 4869fd6):** the latest call's field was missing right after Follow, and the test took 145 s; it now polls up to 20 s for the field and its scroll, and `OutsideToolCallsPaneTests` joins the suites that run alone
-  - **Run-loop suites alone:** `QuitAfterWaitTests` and `OutsideFavouriteClickTests` (and later `OutsideToolCallsPaneTests`) now run alone, after the four chunks; in run 52209599778 `QuitAfterWaitTests` passed (it hit its 2 minute limit beside other suites), so their timers starved
+  - **Run-loop suites alone:** `QuitAfterWaitTests` and `OutsideFavouriteClickTests` (and later `OutsideToolCallsPaneTests`) now run alone, in the `rest` lane after its main pass; in run 52209599778 `QuitAfterWaitTests` passed (it hit its 2 minute limit beside other suites), so their timers starved
   - **Run 52209599778, banner divider:** the saved picture shows the list beside the divider has striped rows (30 and 46); the divider (52) is within the test's tolerance of a 46 stripe; the test now looks at several heights
   - **Run 52209599778, the other tests:**
     - the double-click test posts its events from a timer; a slow runner ticked it late and the events were never dispatched, so the pump now runs until the last release is handled
@@ -89,7 +91,7 @@
 - **`swift-test`:** by default dispatches `ci.yml`, suite `check`, for the pushed commit, waits, and prints the end of a failure's log
   - **no `item` or `priority` needed,** and no build slot
   - **refuses** uncommitted or unpushed work
-  - **`filter`:** passed to `ci.yml`'s `filter` input; the run is titled `ci [check] filter: <regex>` (so a run of another filter is never taken for it) and only runs `swift test --filter` of it, with the outside tests on, no chunks and no app build (so no app to download)
+  - **`filter`:** passed to `ci.yml`'s `filter` input; the run is titled `ci [check] filter: <regex>` (so a run of another filter is never taken for it) and only runs `swift test --filter` of it, with the outside tests on, one lane and no app build (so no app to download)
   - **exit 5:** the run is still going or was cancelled: run the tool again
   - **`local` true:** the run on this Mac, in a build-queue slot, as before; `swift-test-outside` is always on this Mac
 - **`make-app` with `release` true:** by default dispatches suite `release` on the release tag at `HEAD` (a `v*` tag already pushed), waits, downloads the app, and checks it
