@@ -18,7 +18,7 @@ on:
         options:     [check, release, cache]
         default:     check
       no-cache:
-        description: Build from scratch: skip restoring the kept build (check and cache; for a suspected bad cache)
+        description: 'Build from scratch, skipping the kept build (check and cache suites; for a suspected bad cache)'
         type:        boolean
         default:     false
       filter:
