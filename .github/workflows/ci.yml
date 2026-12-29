@@ -172,13 +172,21 @@ jobs:
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
-          FILTER:                       ${{ matrix.filter }}
+          CHUNKS:                       ${{ matrix.chunks }}
           SKIP:                         ${{ matrix.skip }}
+        # One `swift test` per line of CHUNKS (the rest lane has four, by the suite's first letter: one whole run
+        # starves the run loop, 224501); every one runs, and the step fails if any did.
         run: |
           skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
-          args=(--filter "$FILTER")
-          if [ -n "$SKIP" ]; then args+=(--skip "$SKIP"); fi
-          swift test --skip-build --scratch-path tmp/swift-build "${args[@]}" "${skips[@]}"
+          failed=0
+          while IFS= read -r chunk; do
+            echo "::group::chunk $chunk"
+            args=(--filter "$chunk")
+            if [ -n "$SKIP" ]; then args+=(--skip "$SKIP"); fi
+            swift test --skip-build --scratch-path tmp/swift-build "${args[@]}" "${skips[@]}" || failed=1
+            echo "::endgroup::"
+          done <<< "$CHUNKS"
+          exit $failed
 
       # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
       # Only the rest lane has any (its matrix entry's `alone`); it runs them after its main pass, on their own.
