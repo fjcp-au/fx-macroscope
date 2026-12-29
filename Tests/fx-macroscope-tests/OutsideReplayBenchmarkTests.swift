@@ -27,8 +27,6 @@ struct OutsideReplayBenchmarkTests {
 
   struct Result {
     var applyRuns: Int
-    var callDetailReads: Int
-    var latestCallReads: Int
     var cpuSeconds: Double
   }
 
@@ -81,8 +79,7 @@ struct OutsideReplayBenchmarkTests {
       try await fixture.drain()
     }
     return Result(
-      applyRuns: WorkCounts.applyRuns, callDetailReads: WorkCounts.callDetailReads,
-      latestCallReads: WorkCounts.latestCallReads,
+      applyRuns: WorkCounts.applyRuns,
       cpuSeconds: threadCPU() - start)
   }
 
@@ -92,15 +89,9 @@ struct OutsideReplayBenchmarkTests {
     let median = results.map(\.cpuSeconds).sorted()[results.count / 2]
     let last = try #require(results.last)
     print(
-      "ReplayBenchmark applyRuns=\(last.applyRuns) callDetailReads=\(last.callDetailReads) latestCallReads=\(last.latestCallReads)"
+      "ReplayBenchmark applyRuns=\(last.applyRuns)"
         + " medianCPUSeconds=\(median)")
     // The counts are the baseline; each fix adds its own expected counts below this line.
     #expect(last.applyRuns > 0)
-    // M1: ended calls read `callResults`; the two tool rows with no result (the replay's last
-    // call and the live one) ask `callDetail`, once per pass each. The count is exact, so a fix
-    // that stops reading it, or a change that brings the scan back, fails here.
-    // `latestCallReads` stays so the baseline prints its figure; the code reads no `latestCall`.
-    #expect(last.callDetailReads == 2 * last.applyRuns)
-    #expect(last.latestCallReads == 0)
   }
 }

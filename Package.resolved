@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/fjcp-au/fx-scopekit",
       "state" : {
-        "revision" : "e5f08d39fc37319814d6edf012cc478dfc0cf82e",
-        "version" : "30.14.0"
+        "revision" : "24ac401f107adc8e6d7a7b73de722aa29555b91f",
+        "version" : "30.17.0"
       }
     },
     {

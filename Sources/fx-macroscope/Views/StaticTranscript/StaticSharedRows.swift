@@ -93,21 +93,17 @@ enum StaticSharedRows {
   }
 
   /// How a call ended: denied when a folded Approval row says "Denied…" (it never ran), else
-  /// from its result (`CallDetail.running`, `ok`; a result that never came reads as done).
-  static func callResult(_ detail: CallDetail?, rows: [TranscriptRow]) -> CallResult {
-    guard let detail else { return callResult(running: false, ok: nil, rows: rows) }
-    return callResult(running: detail.running, ok: detail.ok, rows: rows)
-  }
-
-  /// The same from a call's state alone, with no `CallDetail` built (140642).
-  static func callResult(running: Bool, ok: Bool?, rows: [TranscriptRow]) -> CallResult {
+  /// from its state (scopekit's `callState(forEntry:)`: `running`, `ok`; nil, or a result that
+  /// never came, reads as done).
+  static func callResult(_ state: (running: Bool, ok: Bool?)?, rows: [TranscriptRow]) -> CallResult {
     for row in rows {
       if case .line(let line) = row.kind, line.label == "Approval", line.detail.hasPrefix("Denied") {
         return .denied
       }
     }
-    if running { return .running }
-    return ok == false ? .failed : .done
+    guard let state else { return .done }
+    if state.running { return .running }
+    return state.ok == false ? .failed : .done
   }
 
   /// Each Approval row moved under the call it answers (113518): the oldest call that asked,

@@ -5,6 +5,10 @@ the suite-wide backlog in fx-agents-arch's `docs/product-backlog/` (since 5 Nov;
 work lives in git history and the tags. The pre-21 Oct history — the version
 chain and everything through v1.22.8 — is in `z-archive/status.md`.
 
+- **29 Dec: scopekit 30.17.0, call lookups by id (item 135800, part of 134345):**
+  - **Change:** the pin moves from 30.14.0 to 30.17.0; the transcript's call marks no longer scan the entries
+  - **Code:** `StaticSharedRows.callResult` takes scopekit's `callState(forEntry:)`; the waiting check uses `latestToolEntryID`
+  - **Tested:** the GitHub check passed on 2f203e7; the test name and helper now say "state"
 - **22 Dec: filter pill order (item 145201, with scopekit 145200):**
   - **Change:** the title-bar filter pill and View › Visible Items list Selected, Attention, Active, All Agents, All Files
   - **Keys:** ⌘0 Selected, ⌘1 Attention, ⌘2 Active, ⌘3 All Agents, ⌘4 All Files
