@@ -20,6 +20,7 @@
 - **The tests run in five lanes, side by side on five Macs** (124657): the window-test suites wait one at a time at `OutsideWindowGate`, so one Mac spent 12 minutes on them
   - **`.github/ci-lanes.json`** lists four lanes of suites and the suites that run alone; the fifth lane, `rest`, runs every suite no lane names, so a new suite is never dropped, and runs the alone suites after its main pass
   - **`scripts/ci-lanes.py`** makes the job matrix; a run with a `filter` is one lane on one Mac
+  - **The `rest` lane runs in four letter chunks,** one after another (`CHUNKS` in `ci-lanes.py`): run as one `swift test` it starved the run loop, and the viewer and mover tests timed out (first five-Mac run 52540386198, 224501)
   - **Each lane** restores the saved build and runs only its suites; the run fails if any lane fails
   - **Re-balance:** each test case prints `gate-held <suite> <seconds>` when it leaves the gate; save a run's log and run `scripts/ci-lanes.py --rebalance LOG`, which rewrites the lanes by greedy packing and warns of a suite longer than a lane
   - **A new window-test suite** (`.outsideWindows`) must be placed in a lane or the alone list: `test_ci_lanes.py` fails until it is
