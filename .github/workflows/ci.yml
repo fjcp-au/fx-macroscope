@@ -138,7 +138,9 @@ jobs:
 
       - name: Build
         id: build
-        run: swift build --build-tests --scratch-path tmp/swift-build
+        run: |
+          swift build --build-tests --scratch-path tmp/swift-build
+          echo "tests listed: $(swift test list --skip-build --scratch-path tmp/swift-build 2>/dev/null | wc -l | tr -d ' ')"
 
       - uses: ./fx-macroscope/.github/actions/build-reuse/save
 
@@ -261,7 +263,9 @@ jobs:
 
       - name: Build
         working-directory: fx-macroscope
-        run: swift build --build-tests --scratch-path tmp/swift-build
+        run: |
+          swift build --build-tests --scratch-path tmp/swift-build
+          echo "tests listed: $(swift test list --skip-build --scratch-path tmp/swift-build 2>/dev/null | wc -l | tr -d ' ')"
 
       - uses: ./fx-macroscope/.github/actions/build-reuse/save
 

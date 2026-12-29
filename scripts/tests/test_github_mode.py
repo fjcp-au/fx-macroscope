@@ -78,6 +78,13 @@ def test_ci_has_the_steps_the_live_diagram_matches_on_in_order() -> None:
     assert [each for each in names if each in wanted] == wanted
 
 
+def test_restore_and_save_use_the_same_cache_key() -> None:
+    prefixes = {kind: re.search(r'echo "prefix=([^"]+)"', (ROOT / ".github" / "actions" / "build-reuse" / kind / "action.yml")
+                                .read_text(encoding="utf-8")) for kind in ("restore", "save")}
+    assert all(prefixes.values())
+    assert prefixes["restore"].group(1) == prefixes["save"].group(1)
+
+
 def test_the_build_is_a_top_level_step_between_the_restore_and_the_save() -> None:
     import yaml
 
