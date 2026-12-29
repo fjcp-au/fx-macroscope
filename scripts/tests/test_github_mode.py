@@ -65,15 +65,28 @@ def skip_names() -> list[str]:
     return line.strip().removeprefix("for name in ").removesuffix("; do").split()
 
 
-def test_ci_runs_the_chunks_swift_test_runs() -> None:
-    chunk_steps = [each for each in ci_steps() if each.get("name", "").startswith("Tests ") and each["name"] != "Tests (filter)"]
-    chunks      = [re.search(r"--filter '([^']+)'", each["run"]).group(1) for each in chunk_steps]
-    assert chunks == swift_test.SUITE_CHUNKS
+def ci_job(name: str) -> dict[str, Any]:
+    import yaml
+
+    return yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"][name]
+
+
+def test_the_check_job_is_one_lane_per_matrix_entry_from_the_plan_job() -> None:
+    check = ci_job("check")
+    assert check["needs"] == "plan"
+    assert check["strategy"]["fail-fast"] is False
+    assert check["strategy"]["matrix"]["include"] == "${{ fromJSON(needs.plan.outputs.matrix) }}"
+    assert "ci-lanes.py" in "".join(each.get("run", "") for each in ci_job("plan")["steps"])
+
+
+def test_only_the_rest_lane_makes_the_app() -> None:
+    steps = {each["name"]: each for each in ci_steps() if "name" in each}
+    assert all(steps[each]["if"] == "${{ matrix.name == 'rest' }}" for each in ("Build the debug app", "Zip the app"))
 
 
 def test_ci_has_the_steps_the_live_diagram_matches_on_in_order() -> None:
     names = [each["name"] for each in ci_steps() if "name" in each]
-    wanted = ["Resolve packages", "Build", "Tests (filter)", "Tests A-C", "Tests D-L", "Tests M-R", "Tests S-Z", "Suites run alone",
+    wanted = ["Resolve packages", "Build", "Tests", "Suites run alone",
               "Fail if any test step failed", "Keep the pictures the outside tests drew", "Build the debug app", "Zip the app"]
     assert [each for each in names if each in wanted] == wanted
 
@@ -94,15 +107,15 @@ def test_the_build_is_a_top_level_step_between_the_restore_and_the_save() -> Non
         order = [each for each in marks if each in ("restore", "Resolve packages", "Build", "save")]
         assert order == ["restore", "Resolve packages", "Build", "save"], job
     check = [each.get("name") or each["uses"].rsplit("/", 1)[-1] for each in jobs["check"]["steps"]]
-    assert check.index("save") < check.index("Tests (filter)")
+    assert check.index("save") < check.index("Tests")
     for kind in ("restore", "save"):
         assert (ROOT / ".github" / "actions" / "build-reuse" / kind / "action.yml").is_file()
 
 
-def test_a_failed_chunk_lets_the_later_ones_run_and_the_last_step_fails() -> None:
-    steps  = {each["name"]: each for each in ci_steps() if "name" in each}
-    chunks = [steps[each] for each in ("Tests A-C", "Tests D-L", "Tests M-R", "Tests S-Z", "Suites run alone")]
-    assert all(each["continue-on-error"] is True and "!cancelled()" in each["if"] for each in chunks)
+def test_a_failed_test_step_lets_the_next_run_and_the_last_step_fails() -> None:
+    steps = {each["name"]: each for each in ci_steps() if "name" in each}
+    tests = [steps[each] for each in ("Tests", "Suites run alone")]
+    assert all(each["continue-on-error"] is True and "!cancelled()" in each["if"] for each in tests)
     assert "failure" in steps["Fail if any test step failed"]["run"]
 
 
