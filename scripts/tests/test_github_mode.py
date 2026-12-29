@@ -80,8 +80,19 @@ def test_the_check_job_is_one_lane_per_matrix_entry_from_the_plan_job() -> None:
 
 
 def test_only_the_rest_lane_makes_the_app() -> None:
-    steps = {each["name"]: each for each in ci_steps() if "name" in each}
-    assert all(steps[each]["if"] == "${{ matrix.name == 'rest' }}" for each in ("Build the debug app", "Zip the app"))
+    spec = importlib.util.spec_from_file_location("ci_lanes_124657_mode", ROOT / "scripts" / "ci-lanes.py")
+    assert spec and spec.loader
+    ci_lanes = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = ci_lanes
+    spec.loader.exec_module(ci_lanes)
+
+    rest   = ci_lanes.REST
+    filter = ci_lanes.Lanes.from_file(ci_lanes.LANES_FILE).plan("x")[0]["name"]
+    steps  = {each["name"]: each for each in ci_steps() if "name" in each}
+    assert all(steps[each]["if"] == f"${{{{ matrix.name == '{rest}' }}}}" for each in ("Build the debug app", "Zip the app"))
+
+    save = next(each for each in ci_steps() if each.get("uses", "").endswith("build-reuse/save"))
+    assert save["if"] == f"${{{{ matrix.name == '{rest}' || matrix.name == '{filter}' }}}}"
 
 
 def test_ci_has_the_steps_the_live_diagram_matches_on_in_order() -> None:
