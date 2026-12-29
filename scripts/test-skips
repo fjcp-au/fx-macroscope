@@ -1,0 +1,14 @@
+#!/bin/bash
+# Prints the `--skip` words of the CI test steps, one per line (113010): the tests the runner can't pass,
+# each with its cause in docs/testing.md; the Mac runs them. test_github_mode.py checks the list against the docs.
+# Skipped only while the runner lacks either installed binary (the install step in ci.yml).
+set -e
+
+if [ -x "$HOME/.cargo/bin/fx-macroharness" ] && [ -x "$HOME/.cargo/bin/fx-microtoolbox" ]; then
+  exit 0
+fi
+
+for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt eachFormatArrivesAndIsDrawn whatCantBeShownSaysWhy; do
+  echo "--skip"
+  echo "$name\\("   # --skip is a regex: end at the bracket, so no longer name matches
+done

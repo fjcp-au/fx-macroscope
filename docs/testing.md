@@ -15,7 +15,10 @@
   - **Suite `cache`:** build and save only, no tests; start it on `main` after a merge (`github-run start --repo fx-macroscope --ref main --suite cache`), since a branch reads only its own entries and `main`'s
   - **Entries** unused for 7 days are dropped; the repository's limit is 10 GB
 - **The tests run in four chunks,** by the first letter of the suite (the same filters as `swift-test`'s `SUITE_CHUNKS`): one whole run starved the run loop and the first GitHub run (52184422323) failed tests on their time limits (224501)
-- **Every chunk runs,** so the log shows each one's result; the step fails if any chunk failed
+- **Every chunk runs,** so the log shows each one's result; a chunk is a step of its own (`Tests A-C` to `Tests S-Z`, then `Suites run alone`), after `Resolve packages` and `Build` (113010)
+  - **a failed chunk** lets the later ones run; the last step, `Fail if any test step failed`, fails the run
+  - **the step names** are what the live test-flow diagram matches on: rename one only with that diagram's generator
+  - **the skip list** is `scripts/test-skips`, called by each test step
 - **`release`:** on a tag `v*` only (a release run on another ref fails); the one job that names `environment: signing`; `scripts/make-app release`, zipped the same way
 - **The zip:** an artifact loses the executable bit, so the app is zipped with `ditto -c -k --keepParent`
 

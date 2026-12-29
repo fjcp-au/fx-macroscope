@@ -38,6 +38,9 @@ jobs:
     if: inputs.suite == 'check'
     runs-on: xcode-27
     timeout-minutes: 90
+    env:
+      # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
+      ALONE: 'QuitAfterWaitTests|OutsideFavouriteClickTests|OutsideToolCallsPaneTests'
     defaults:
       run:
         working-directory: fx-macroscope
@@ -122,41 +125,88 @@ jobs:
           command -v fx-macroharness || echo 'fx-macroharness: not installed'
           command -v fx-microtoolbox || echo 'fx-microtoolbox: not installed'
 
-      # In chunks by the suite's first letter, as `swift-test` does on the Mac (202904): one whole
-      # run starves the run loop, and the tests that wait on it fail on their time limits. Every
-      # chunk runs, so the log shows each one; the step fails if any did. The list below must equal
-      # SUITE_CHUNKS in swift-test.py: scripts/tests/test_github_mode.py checks it.
-      - name: Tests (the inside suite, and the outside suite switched on)
+      # Each step is one bar of docs/plans/macroscope-test-flow-live.svg (113010): the live diagram matches on
+      # these exact names. Tests run in chunks by the suite's first letter, as `swift-test` does on the Mac (202904):
+      # one whole run starves the run loop, and the tests that wait on it fail on their time limits. A failed chunk
+      # leaves the later ones running; the last step fails if any did. Each chunk's regex must equal one in
+      # SUITE_CHUNKS in swift-test.py: scripts/tests/test_github_mode.py checks it. The skip list is scripts/test-skips.
+      - name: Resolve packages
+        run: swift package resolve --scratch-path tmp/swift-build
+
+      - name: Build
+        id: build
+        run: swift build --build-tests --scratch-path tmp/swift-build
+
+      - name: Tests (filter)
+        if: ${{ inputs.filter != '' }}
         env:
           FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
           FX_MACROSCOPE_REQUIRE_SSH:    '1'
           FILTER:                       ${{ inputs.filter }}
         run: |
-          failed=0
-          # Tests the runner can't pass, each with its cause in docs/testing.md; the Mac runs them.
-          # test_github_mode.py checks the two lists agree.
-          # Skipped only while the runner lacks either binary (the install step above).
-          skips=()
-          if ! { [ -x "$HOME/.cargo/bin/fx-macroharness" ] && [ -x "$HOME/.cargo/bin/fx-microtoolbox" ]; }; then
-          for name in aChangeReloadsADeletionSaysSoAndTheFileComingBackShowsAgain anHtmlPageIsServedThroughTheSessionWithNothingElseInReach aSecondOpenShowsTheSameViewerAndOnlyClosingEndsIt eachFormatArrivesAndIsDrawn whatCantBeShownSaysWhy; do
-            skips+=(--skip "$name\\(")   # --skip is a regex: end at the bracket, so no longer name matches
-          done
-          fi
-          if [ -n "$FILTER" ]; then
-            swift test --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
-            exit $?
-          fi
-          # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
-          alone='QuitAfterWaitTests|OutsideFavouriteClickTests|OutsideToolCallsPaneTests'
-          for chunk in '\.[A-C]' '\.[D-L]' '\.[M-R]' '\.[S-Z]'; do
-            echo "::group::chunk $chunk"
-            swift test --scratch-path tmp/swift-build --filter "$chunk" "${skips[@]}" --skip "$alone" || failed=1
-            echo "::endgroup::"
-          done
-          echo "::group::the run-loop suites, alone"
-          swift test --scratch-path tmp/swift-build --filter "$alone" || failed=1
-          echo "::endgroup::"
-          exit $failed
+          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
+          swift test --scratch-path tmp/swift-build --filter "$FILTER" "${skips[@]}"
+
+      - name: Tests A-C
+        id: chunk-a-c
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        continue-on-error: true
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: |
+          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
+          swift test --scratch-path tmp/swift-build --filter '\.[A-C]' "${skips[@]}" --skip "$ALONE"
+
+      - name: Tests D-L
+        id: chunk-d-l
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        continue-on-error: true
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: |
+          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
+          swift test --scratch-path tmp/swift-build --filter '\.[D-L]' "${skips[@]}" --skip "$ALONE"
+
+      - name: Tests M-R
+        id: chunk-m-r
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        continue-on-error: true
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: |
+          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
+          swift test --scratch-path tmp/swift-build --filter '\.[M-R]' "${skips[@]}" --skip "$ALONE"
+
+      - name: Tests S-Z
+        id: chunk-s-z
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        continue-on-error: true
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: |
+          skips=(); while IFS= read -r word; do skips+=("$word"); done < <(scripts/test-skips)
+          swift test --scratch-path tmp/swift-build --filter '\.[S-Z]' "${skips[@]}" --skip "$ALONE"
+
+      # Suites that pump the run loop by hand; run beside others, their timers starve (docs/testing.md).
+      - name: Suites run alone
+        id: alone
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.filter == '' }}
+        continue-on-error: true
+        env:
+          FX_MACROSCOPE_OUTSIDE_TESTS:  '1'
+          FX_MACROSCOPE_REQUIRE_SSH:    '1'
+        run: swift test --scratch-path tmp/swift-build --filter "$ALONE"
+
+      - name: Fail if any test step failed
+        if: ${{ !cancelled() && inputs.filter == '' }}
+        run: |
+          outcomes="${{ steps.chunk-a-c.outcome }} ${{ steps.chunk-d-l.outcome }} ${{ steps.chunk-m-r.outcome }} ${{ steps.chunk-s-z.outcome }} ${{ steps.alone.outcome }}"
+          echo "test steps: $outcomes"
+          [[ "$outcomes" != *failure* ]]
 
       - name: Keep the pictures the outside tests drew
         if: always()

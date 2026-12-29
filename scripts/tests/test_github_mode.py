@@ -52,17 +52,41 @@ def test_github_helper_is_scopekits_apart_from_the_repo() -> None:
     assert ours == theirs
 
 
+def ci_steps() -> list[dict[str, Any]]:
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    return workflow["jobs"]["check"]["steps"]
+
+
+def skip_names() -> list[str]:
+    script = (ROOT / "scripts" / "test-skips").read_text(encoding="utf-8")
+    line   = next(each for each in script.splitlines() if each.strip().startswith("for name in "))
+    return line.strip().removeprefix("for name in ").removesuffix("; do").split()
+
+
 def test_ci_runs_the_chunks_swift_test_runs() -> None:
-    text   = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    line   = next(each for each in text.splitlines() if each.strip().startswith("for chunk in "))
-    chunks = re.findall(r"'([^']+)'", line)
+    chunk_steps = [each for each in ci_steps() if each.get("name", "").startswith("Tests ") and each["name"] != "Tests (filter)"]
+    chunks      = [re.search(r"--filter '([^']+)'", each["run"]).group(1) for each in chunk_steps]
     assert chunks == swift_test.SUITE_CHUNKS
 
 
+def test_ci_has_the_steps_the_live_diagram_matches_on_in_order() -> None:
+    names = [each["name"] for each in ci_steps() if "name" in each]
+    wanted = ["Resolve packages", "Build", "Tests (filter)", "Tests A-C", "Tests D-L", "Tests M-R", "Tests S-Z", "Suites run alone",
+              "Fail if any test step failed", "Keep the pictures the outside tests drew", "Build the debug app", "Zip the app"]
+    assert [each for each in names if each in wanted] == wanted
+
+
+def test_a_failed_chunk_lets_the_later_ones_run_and_the_last_step_fails() -> None:
+    steps  = {each["name"]: each for each in ci_steps() if "name" in each}
+    chunks = [steps[each] for each in ("Tests A-C", "Tests D-L", "Tests M-R", "Tests S-Z", "Suites run alone")]
+    assert all(each["continue-on-error"] is True and "!cancelled()" in each["if"] for each in chunks)
+    assert "failure" in steps["Fail if any test step failed"]["run"]
+
+
 def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
-    text   = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    line   = next(each for each in text.splitlines() if each.strip().startswith("for name in "))
-    names  = line.strip().removeprefix("for name in ").removesuffix("; do").split()
+    names  = skip_names()
     docs   = (ROOT / "docs" / "testing.md").read_text(encoding="utf-8")
     skipped = docs.split("**Skipped on the runner, with the cause**")[1].split("**Not skipped, under diagnosis:**")[0]
     listed  = set(re.findall(r"`(\w+)`", skipped))
@@ -71,14 +95,31 @@ def test_ci_skips_exactly_the_tests_the_docs_list() -> None:
 
 
 def test_each_skipped_name_matches_one_test_only() -> None:
-    text  = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    line  = next(each for each in text.splitlines() if each.strip().startswith("for name in "))
-    names = line.strip().removeprefix("for name in ").removesuffix("; do").split()
+    names = skip_names()
     funcs = [each for path in (ROOT / "Tests").rglob("*.swift")
              for each in re.findall(r"\bfunc (\w+)\(", path.read_text(encoding="utf-8"))]
-    assert '"$name\\\\("' in text
+    assert 'echo "$name\\\\("' in (ROOT / "scripts" / "test-skips").read_text(encoding="utf-8")
     for name in names:
         assert funcs.count(name) == 1, name
+
+
+def test_the_skip_script_prints_one_skip_word_pair_per_name_while_the_binaries_are_missing(tmp_path: Path) -> None:
+    done = subprocess.run([str(ROOT / "scripts" / "test-skips")], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                          capture_output=True, text=True, check=True)
+    lines = done.stdout.splitlines()
+    assert lines[0::2] == ["--skip"] * len(skip_names())
+    assert lines[1::2] == [f"{each}\\(" for each in skip_names()]
+
+
+def test_the_skip_script_prints_nothing_when_both_binaries_are_installed(tmp_path: Path) -> None:
+    bin_dir = tmp_path / ".cargo" / "bin"
+    bin_dir.mkdir(parents=True)
+    for each in ("fx-macroharness", "fx-microtoolbox"):
+        (bin_dir / each).write_text("#!/bin/sh\n", encoding="utf-8")
+        (bin_dir / each).chmod(0o755)
+    done = subprocess.run([str(ROOT / "scripts" / "test-skips")], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                          capture_output=True, text=True, check=True)
+    assert done.stdout == ""
 
 
 def test_ci_yml_is_valid_yaml_with_the_two_inputs_and_a_whole_run_name() -> None:
