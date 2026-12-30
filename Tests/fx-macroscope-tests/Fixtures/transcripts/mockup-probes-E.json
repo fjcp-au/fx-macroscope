@@ -6,7 +6,7 @@
     {"section": 5, "x": 612, "y": 470, "hex": "#18191C", "what": "the first command field's fill, right of its text (E, svg:786)"},
     {"section": 5, "x": 612, "y": 600, "hex": "#18191C", "what": "the comment field's fill, right of its placeholder (E, svg:794)"},
     {"section": 5, "x": 16, "y": 483, "hex": "#343537", "what": "the first command field's outline, its left edge (E, svg:786)"},
-    {"section": 5, "x": 23.5, "y": 425, "hex": "#A0A0A0", "what": "the heading's tool icon, a solid spot of the SF Symbol (E, svg:781; 003615)"}
+    {"section": 5, "x": 17.5, "y": 427.5, "hex": "#A0A0A0", "what": "the heading's tool icon, a solid spot of the SF Symbol (E, svg:781; 003615)"}
   ],
   "frames": [],
   "cursors": []

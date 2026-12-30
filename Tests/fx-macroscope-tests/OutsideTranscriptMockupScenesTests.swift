@@ -498,18 +498,7 @@ struct OutsideTranscriptMockupScenesTests {
       let want = try #require(channels(probe.hex), "\(label): a #RRGGBB colour")
       let got = try #require(sample(picture, at: CGPoint(x: probe.x, y: probe.y)), "\(label): inside")
       let off = zip(want, got).map { abs($0 - $1) }.max() ?? 0
-      var dump = ""
-      if probe.what?.contains("003615") == true {
-        for yy in stride(from: 419.0, to: 433.0, by: 0.5) {
-          var row = ""
-          for xx in stride(from: 16.0, to: 24.0, by: 0.5) {
-            let g = sample(picture, at: CGPoint(x: xx, y: yy))?[0] ?? 0
-            row += String(g, radix: 16).count == 1 ? "0" + String(g, radix: 16) : String(g, radix: 16)
-          }
-          dump += "\nMAP " + row
-        }
-      }
-      #expect(off <= 3, "\(label): want \(probe.hex), got \(got)\(dump)")
+      #expect(off <= 3, "\(label): want \(probe.hex), got \(got)")
     }
     for probe in probes.frames where probe.section == section {
       let label = "section \(section), \(probe.entry)'s \(probe.part)"
