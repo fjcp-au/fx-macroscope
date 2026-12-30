@@ -38,7 +38,7 @@ Part of MACS's [functional design](../functional-design.md) and [technical desig
     - The wait lifts the stops it set: on Cancel, all of them; on the close, those of agents no session runs any more (the others go with their sessions). A stop the human set himself stays.
     - A quit during the wait cancels it, then asks the Quit question.
 - **Stop after this turn, and Carry On** (29 Nov, as-macs-3, backlog 062107; fx-agents-arch's `docs/2026-11-29-agent-states-design.md`; fx-scopekit 10.0.2, fx-macroharness 1.163.0's `agent-stop`):
-  - **Stop After This Turn** asks the window's harness to stop the agent when its turn ends (`stopAfterTurn(agent:)`); nothing starts a turn after that, mail and wakes included.
+  - **Stop After This Turn** asks the window's harness to stop the agent once its current tool call ends (`stopAfterTurn(agent:)`); nothing starts a turn after that, mail and wakes included.
   - **Stop Now** is the old Stop: it ends the session at once.
   - **Carry On** lifts the stop (`carryOn(agent:)`): it takes Stop After This Turn's place while a stop is pending, and both stops' places once the agent has stopped.
   - **Offered only** where the harness lists `agent-stop` in its hello (`canStopAgents`), never for a shell; greyed for an agent that isn't running, or one with no macromail address (the harness takes `CODE/STAMP`).
