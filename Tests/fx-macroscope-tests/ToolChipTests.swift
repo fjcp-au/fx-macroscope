@@ -37,7 +37,7 @@ struct ToolChipTests {
     #expect(laid(painted) == S.cellRowHeight)
     #expect(painted.drawnFills.first?.frame.width == 600, "full width")
     #expect(painted.drawnStrings == ["run-shell", "cargo test --workspace"], "the tag's name, then the details")
-    #expect(painted.drawnGlyphs.first?.glyph == .terminal)
+    #expect(painted.drawnGlyphs.first?.glyph == .tool)
   }
 
   /// 020349 (S5.6): the cross is the only sign of a failure; the words are the panel's.

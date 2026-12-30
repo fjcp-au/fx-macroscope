@@ -90,7 +90,7 @@ struct ApprovalCardLookTests {
     let call = try #require(found)
     #expect(call.tool == "run-shell")
     #expect(call.unsandboxed)
-    #expect(call.glyph == .terminal)
+    #expect(call.glyph == .tool)
   }
 
   @Test func withNoFlagTheCallsOwnArgumentSays() throws {
@@ -130,7 +130,7 @@ struct ApprovalCardLookTests {
           call: "c3", sandboxed: false)))
     let call = try #require(found)
     #expect(call.tool == "write-file")
-    #expect(call.glyph == .pencil)
+    #expect(call.glyph == .tool)
   }
 
   @Test func noCallMeansNoWaitingCall() {
