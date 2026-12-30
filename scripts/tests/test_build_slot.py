@@ -451,7 +451,7 @@ class TestTheRealQueue:
     @pytest.fixture
     def claims(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[dict[str, Any]]]:
         (tmp_path / ".macrospace/queues").mkdir(parents=True)
-        (tmp_path / ".macrospace/queues/build-queue.toml").write_text("enforce = true\n", encoding="utf-8")
+        (tmp_path / ".macrospace/queues/build-queue.toml").write_text("enforce = true\nsent-back-grace = 300\n", encoding="utf-8")
         (tmp_path / "fx-macroscope").mkdir()
         (tmp_path / "home/.config/fx-agents").mkdir(parents=True)
         (tmp_path / "home/.config/fx-agents/macrospace.toml").write_text(
@@ -485,7 +485,7 @@ class TestTheRealQueue:
         assert "go (your hand claim), left held" in capsys.readouterr().out
 
     def test_unenforced_claim_is_freed(self, claims: Callable[[], list[dict[str, Any]]], tmp_path: Path) -> None:
-        (tmp_path / ".macrospace/queues/build-queue.toml").write_text("", encoding="utf-8")
+        (tmp_path / ".macrospace/queues/build-queue.toml").write_text("sent-back-grace = 300\n", encoding="utf-8")
         assert self.real_slot().around(lambda: 0) == 0
         assert claims() == []
 
