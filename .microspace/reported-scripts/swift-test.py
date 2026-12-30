@@ -43,8 +43,8 @@ from typing          import Self
 
 from _checkout   import CheckoutError, CheckoutRule
 from _github     import REFUSED_EXIT as GITHUB_REFUSED, GitHubRun
-from _build_slot import (TEST_SIZE, TIMED_OUT_CODE, BuildSlot, ItemID, NO_ITEM, NO_ITEM_RANK, Priority, add_slot_arguments, checked_priority,
-                         run_build, signals_exit)
+from _build_slot import (SENT_BACK_CODE, SENT_BACK_NOTE, TEST_SIZE, TIMED_OUT_CODE, BuildSlot, ItemID, NO_ITEM, NO_ITEM_RANK,
+                         Priority, SentBack, add_slot_arguments, checked_priority, run_build, signals_exit)
 
 type LineCount = int
 type PID       = int
@@ -149,7 +149,8 @@ def github_run(argv: list[str]) -> int:
     except CheckoutError as error:
         print(f"error: {error}")
         return GITHUB_REFUSED
-    return FilteredGitHubRun(root=root, suite=GITHUB_SUITE, filter=args.filter).execute()
+    return FilteredGitHubRun(root=root, suite=GITHUB_SUITE, filter=args.filter,
+                             sent_back=SentBack.from_environment()).execute()
 
 
 @dataclass(frozen=True)
@@ -250,14 +251,21 @@ class SwiftTestRun:
             if log:
                 print(f"log of each chunk, as it runs: {log}", flush=True)
             codes: list[tuple[str | None, int]] = []
+            sent_back = SentBack.from_environment()
             for number, filter_ in enumerate(filters, start=1):
                 if chunked:
                     print(f"chunk {number}/{len(filters)}: {filter_}", flush=True)
                     write_log(log, f"=== chunk {number}/{len(filters)}: {filter_}\n")
                 limit = (FIRST_CHUNK_LIMIT if number == 1 else CHUNK_LIMIT) if chunked else None
                 build = functools.partial(run_build, self.to_argv(on_host, filter_), cwd=self.root, tail_lines=TAIL_LINES,
-                                          env=self.to_env(), timeout=limit, log=log)
+                                          env=self.to_env(), timeout=limit, log=log,
+                                          stop_when=sent_back)
                 proc  = build()
+                if proc.returncode == SENT_BACK_CODE:
+                    print(SENT_BACK_NOTE, flush=True)
+                    write_log(log, f"=== chunk {number}/{len(filters)}: {filter_}: sent back, stopped\n")
+                    returncode = SENT_BACK_CODE
+                    return returncode
                 if proc.returncode == TIMED_OUT_CODE and chunked:
                     print(f"chunk {number}/{len(filters)} {filter_} TIMED OUT after {limit:.0f} s and was stopped", flush=True)
                 self.print_result(proc.returncode, proc.stdout.splitlines(), on_host, filter_)

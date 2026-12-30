@@ -488,3 +488,46 @@ class TestTheRealQueue:
         (tmp_path / ".macrospace/queues/build-queue.toml").write_text("", encoding="utf-8")
         assert self.real_slot().around(lambda: 0) == 0
         assert claims() == []
+
+
+class TestSentBack:
+    def test_the_item_comes_from_the_agent_name_never_from_its_stamp(self, stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MICA_AGENT", "2026-12-30-144146+1100-bli-034137-engineer")
+        assert slot.SentBack.from_environment(slot.BuildQueue(stub.path)).item == "034137"
+        monkeypatch.setenv("MICA_AGENT", "2026-12-30-144146+1100-lead-eng")
+        assert slot.SentBack.from_environment(slot.BuildQueue(stub.path)).item is None
+
+    def test_an_agent_with_no_item_is_never_asked_about(self, stub: Stub) -> None:
+        assert not slot.SentBack(since="t", item=None, queue=slot.BuildQueue(stub.path))()
+        assert stub.calls() == []
+
+    def test_a_yes_from_the_queue_is_a_send_back(self, stub: Stub) -> None:
+        stub.answer("sent-back", "yes\n")
+        asked = slot.SentBack(since="2026-12-30T14:00:00+11:00", item="034137", queue=slot.BuildQueue(stub.path))
+        assert asked()
+        assert stub.calls() == [["--command", "sent-back", "--item", "034137", "--since", "2026-12-30T14:00:00+11:00"]]
+
+    @pytest.mark.parametrize(("out", "code"), [("no\n", 0), ("yes\n", 1), ("", 0)])
+    def test_anything_but_a_clean_yes_is_no(self, stub: Stub, out: str, code: int) -> None:
+        stub.answer("sent-back", out, code=code)
+        assert not slot.SentBack(since="t", item="034137", queue=slot.BuildQueue(stub.path))()
+
+    def test_a_missing_build_queue_is_no(self, tmp_path: Path) -> None:
+        assert not slot.SentBack(since="t", item="034137", queue=slot.BuildQueue(tmp_path / "none"))()
+
+    def test_a_run_is_stopped_with_its_whole_tree_when_the_item_is_sent_back(self, tmp_path: Path) -> None:
+        answers = iter([False, True])
+        done    = slot.run_build(["/bin/sh", "-c", "echo begun; exec sleep 30"], cwd=tmp_path, tail_lines=5,
+                                 stop_when=lambda: next(answers), check_every=0.05)
+        assert done.returncode == slot.SENT_BACK_CODE
+        assert "begun" in done.stdout
+
+    def test_a_run_nobody_sent_back_ends_by_itself(self, tmp_path: Path) -> None:
+        done = slot.run_build(["/bin/sh", "-c", "exit 3"], cwd=tmp_path, tail_lines=5, stop_when=lambda: False, check_every=0.05)
+        assert done.returncode == 3
+
+    def test_the_claim_is_freed_after_the_stop(self, stub: Stub, tmp_path: Path) -> None:
+        code = stub.slot().around(lambda: slot.run_build(["/bin/sh", "-c", "exec sleep 30"], cwd=tmp_path, tail_lines=5,
+                                                          stop_when=lambda: True, check_every=0.01).returncode)
+        assert code == slot.SENT_BACK_CODE
+        assert stub.calls()[-1] == FREE
