@@ -28,7 +28,7 @@ let package = Package(
     // MacsSharedSwiftUI (9.0.0) holds the SwiftUI views and colors: a file that draws a view
     // imports it (it brings MacsShared too), and the rest import plain MacsShared. FXLog
     // (24.1.0) is the suite's log file, written as `FXLog.Logger(category:)`.
-    .package(url: "https://github.com/fjcp-au/fx-scopekit", exact: "30.18.0"),
+    .package(url: "https://github.com/fjcp-au/fx-scopekit", exact: "30.18.1"),
   ],
   targets: [
     // The model: value types, stores, config, the macrospace walk, remote hosts and the
