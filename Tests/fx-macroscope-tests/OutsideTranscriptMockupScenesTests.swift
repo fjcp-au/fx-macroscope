@@ -502,9 +502,9 @@ struct OutsideTranscriptMockupScenesTests {
       if probe.what?.contains("003615") == true {
         for yy in stride(from: 419.0, to: 433.0, by: 0.5) {
           var row = ""
-          for xx in stride(from: 16.0, to: 30.0, by: 0.5) {
+          for xx in stride(from: 16.0, to: 24.0, by: 0.5) {
             let g = sample(picture, at: CGPoint(x: xx, y: yy))?[0] ?? 0
-            row += g > 150 ? "#" : (g > 60 ? "+" : ".")
+            row += String(g, radix: 16).count == 1 ? "0" + String(g, radix: 16) : String(g, radix: 16)
           }
           dump += "\nMAP " + row
         }
