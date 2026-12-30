@@ -11,11 +11,11 @@ import AppKit
 /// - **Marks** have their own colours; those the palette has (`yellow`, `tagInk`) come from it,
 ///   the rest appear only here.
 enum TranscriptGlyph: Equatable {
-  // Icons (`svg:25-55`).
+  // Icons (`svg:25-35`).
   /// The one icon every tool call shows (003615): a wrench and a screwdriver.
   case tool
   case info
-  // Marks (`svg:63-105`).
+  // Marks (`svg:43-85`).
   case markOK
   case markFailed
   case markWaiting
@@ -54,7 +54,7 @@ enum TranscriptGlyph: Equatable {
     case .tool:
       Self.icon(color) {
         [
-          // The wrench (the mockup's `icon-tool`): a ring of radius 2.6 round (9.6, 4.4), open
+          // The wrench (the mockup's `icon-tool`, `svg:25-30`; the head's arc drawn as a polyline): a ring of radius 2.6 round (9.6, 4.4), open
           // toward the top right, its handle to the bottom left.
           Self.line([
             (12.16, 3.95), (11.85, 5.7), (10.49, 6.84), (8.71, 6.84), (7.35, 5.7),
@@ -92,7 +92,7 @@ enum TranscriptGlyph: Equatable {
       let mark = NSAttributedString(
         string: "?", attributes: [.font: font, .foregroundColor: StaticTranscriptStyle.tagInk])
       let width = mark.size().width
-      // Centred on x 7, its baseline at y 11 (`svg:94`).
+      // Centred on x 7, its baseline at y 11 (`svg:74`).
       mark.draw(at: CGPoint(x: 7 - width / 2, y: 11 - font.ascender))
     case .markDenied:
       Self.stroke(Self.circle(7, 7, 6.2), Ink.grey, 1.6)
@@ -104,7 +104,7 @@ enum TranscriptGlyph: Equatable {
       scale.scale(by: 0.9)
       scale.concat()
       let triangle = Self.line([(5, 0.8), (9.6, 9), (0.4, 9)], closed: true)
-      // The dark backing, then the yellow triangle and its "!" (`svg:63-67`, `102-105`).
+      // The dark backing, then the yellow triangle and its "!" (`svg:43-47`, `82-85`).
       triangle.lineJoinStyle = .round
       StaticTranscriptStyle.tagInk.setFill()
       triangle.fill()
@@ -118,7 +118,7 @@ enum TranscriptGlyph: Equatable {
     }
   }
 
-  /// The spinner's spokes (`svg:77-86`), turned by `step` eighths; the first spoke is the
+  /// The spinner's spokes (`svg:57-66`), turned by `step` eighths; the first spoke is the
   /// brightest and the opacity falls anticlockwise behind it.
   private static func drawSpinner(step: Int) {
     let opacities: [CGFloat] = [1, 0.85, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25]
