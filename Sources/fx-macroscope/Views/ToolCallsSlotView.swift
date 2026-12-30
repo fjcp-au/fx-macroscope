@@ -111,7 +111,7 @@ final class ToolCallsPick {
 enum ToolCallsLook {
   /// The tab's and the place's name (title style: it names a place).
   static let rowTitle = "Details"
-  /// The tab's icon, and the header's button's while the tab is hidden.
+  /// The tool icon: every tool call's in the transcript, the Audit rows' tool-call icon, the tab's, and the header button's while the tab is hidden.
   static let symbol = "wrench.and.screwdriver"
   /// The agent's menu's item, and the header's button's tooltip while the tab is hidden.
   static let showTitle = "Show Details"

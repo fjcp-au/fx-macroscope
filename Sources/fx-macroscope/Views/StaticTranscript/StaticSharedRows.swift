@@ -320,7 +320,7 @@ enum StaticSharedRows {
     var moreCommands: [String] = []
     /// The tag's name (`toolName`); nil: the line's label, without its colon.
     var name: String?
-    /// The tag's icon (`TranscriptGlyph.icon(forTool:)`); nil: the terminal.
+    /// The tag's icon (`TranscriptGlyph.icon(forTool:)`); nil: the tool icon.
     var icon: TranscriptGlyph?
   }
 
@@ -420,7 +420,7 @@ enum StaticSharedRows {
     _ line: TranscriptLine, link: StaticLink.Target? = nil, state: ChipState = ChipState()
   ) -> StaticPaintedRow {
     cell(
-      line, name: state.name ?? tagName(line.label), icon: state.icon ?? .terminal, link: link, state: state,
+      line, name: state.name ?? tagName(line.label), icon: state.icon ?? .tool, link: link, state: state,
       showsResult: true)
   }
 

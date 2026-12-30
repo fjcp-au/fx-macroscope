@@ -2,8 +2,8 @@ import AppKit
 
 /// The transcript's drawn icons and marks, copied from the locked mockup's paths
 /// (`fx-agents-arch/docs/designs/mockups/2026-12-22-113518-transcript-mockup.svg`, its `defs`),
-/// item 020349: the same pictures in the cells, the panel and the approval card, never an SF
-/// Symbol that only looks like them.
+/// item 020349: the same pictures in the cells, the panel and the approval card. The tool icon
+/// is the exception: it is the SF Symbol `wrench.and.screwdriver` (Felix, 003615).
 ///
 /// - **Each glyph draws in a 14 × 14 box** (the mockup's unit), scaled to the rect it is given,
 ///   in a flipped context (y down, as the mockup and the rows are).
@@ -12,13 +12,9 @@ import AppKit
 ///   the rest appear only here.
 enum TranscriptGlyph: Equatable {
   // Icons (`svg:25-55`).
-  case terminal
-  case pencil
+  /// The one icon of every tool call: the SF Symbol, tinted (Felix's choice, 003615).
+  case tool
   case info
-  case doc
-  case photo
-  case commit
-  case mail
   // Marks (`svg:63-105`).
   case markOK
   case markFailed
@@ -28,18 +24,8 @@ enum TranscriptGlyph: Equatable {
   case spinner(step: Int)
   case badgeUnsandboxed
 
-  /// The icon for a tool, by its normalized name (`ToolFormat.normalized`): the terminal for
-  /// `run-shell`, every script tool and any tool the mockup doesn't draw.
-  static func icon(forTool name: String) -> TranscriptGlyph {
-    switch name {
-    case "edit-file", "write-file", "file-edit": .pencil
-    case "read-file", "file-view", "fetch-url": .doc
-    case "read-binary", "chrome-screenshot": .photo
-    case _ where name.hasPrefix("git-"): .commit
-    case _ where name.hasPrefix("mail-"): .mail
-    default: .terminal
-    }
-  }
+  /// The icon for a tool: the one generic tool icon, whatever the tool.
+  static func icon(forTool name: String) -> TranscriptGlyph { .tool }
 
   /// The glyph's own colours (only here: the palette doesn't have them).
   enum Ink {
@@ -63,20 +49,22 @@ enum TranscriptGlyph: Equatable {
     transform.scaleX(by: rect.width / Self.side, yBy: rect.height / Self.side)
     transform.concat()
     switch self {
-    case .terminal:
-      Self.icon(color) {
-        [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 1.75, width: 12.5, height: 10.5), xRadius: 2, yRadius: 2),
-          Self.line([(3.5, 5), (5.8, 7), (3.5, 9)]),
-          Self.line([(7.2, 9.4), (10.4, 9.4)]),
-        ]
-      }
-    case .pencil:
-      Self.icon(color) {
-        [
-          Self.line([(2, 12), (2.6, 9.4), (9.6, 2.4), (11.6, 4.4), (4.6, 11.4)], closed: true),
-          Self.line([(8.4, 3.6), (10.4, 5.6)]),
-        ]
+    case .tool:
+      let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+      if let image = NSImage(
+        systemSymbolName: ToolCallsLook.symbol, accessibilityDescription: nil)?
+        .withSymbolConfiguration(configuration)
+      {
+        let size = image.size
+        let fit = min(Self.side / size.width, Self.side / size.height)
+        let target = CGSize(width: size.width * fit, height: size.height * fit)
+        let box = CGRect(
+          x: (Self.side - target.width) / 2, y: (Self.side - target.height) / 2,
+          width: target.width, height: target.height)
+        image.draw(
+          in: box, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
+          hints: nil)
       }
     case .info:
       Self.icon(color) {
@@ -84,36 +72,6 @@ enum TranscriptGlyph: Equatable {
           Self.circle(7, 7, 6),
           Self.line([(7, 6.4), (7, 10.2)]),
           Self.circle(7, 4.1, 0.5),
-        ]
-      }
-    case .doc:
-      Self.icon(color) {
-        [
-          Self.line([(3, 1), (8.5, 1), (11.5, 4), (11.5, 13), (3, 13)], closed: true),
-          Self.line([(8.5, 1), (8.5, 4), (11.5, 4)]),
-        ]
-      }
-    case .photo:
-      Self.icon(color) {
-        [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 1.75, width: 12.5, height: 10.5), xRadius: 2, yRadius: 2),
-          Self.line([(2.5, 10.5), (5.5, 7), (8, 9.5), (9.5, 8), (11.5, 10.5)]),
-          Self.circle(9.8, 4.8, 1),
-        ]
-      }
-    case .commit:
-      Self.icon(color) {
-        [
-          Self.circle(7, 7, 2.6),
-          Self.line([(0.5, 7), (4.4, 7)]),
-          Self.line([(9.6, 7), (13.5, 7)]),
-        ]
-      }
-    case .mail:
-      Self.icon(color) {
-        [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 2.75, width: 12.5, height: 8.5), xRadius: 1.5, yRadius: 1.5),
-          Self.line([(1.5, 3.5), (7, 8), (12.5, 3.5)]),
         ]
       }
     case .markOK:
