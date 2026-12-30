@@ -72,7 +72,7 @@ extension Session {
     if case .limited = status { true } else { false }
   }
 
-  /// The agent stops when its turn ends (its summary's `stop` is `pending`): a working row
+  /// The agent stops once its current tool call ends (its summary's `stop` is `pending`): a working row
   /// says `Working · held after this turn`. Here, or in a run the harness holds unwatched.
   package var isStopping: Bool {
     SessionStatusKind.isStopping(stop: stop ?? harnessRun?.stop)

@@ -276,7 +276,7 @@ package struct Session: Identifiable, Hashable, Sendable {
   package var paceHold: PaceHold?
 
   /// The stop on the agent (its summary's `stop`, the agent-states design; as-macs-3):
-  /// `pending` while it will stop when its turn ends, `stopped` once it has. Nil while there
+  /// `pending` while it will stop once its current tool call ends, `stopped` once it has. Nil while there
   /// is none. Runtime-only, never saved; cleared with the other runtime signals.
   package var stop: AgentStop?
 

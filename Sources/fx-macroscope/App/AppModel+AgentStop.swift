@@ -59,7 +59,7 @@ extension AppModel {
     offersAgentStop && agentStop(of: subject) != nil && controlAddress(of: subject) != nil
   }
 
-  /// Asks the harness to stop the agent when its turn ends (`stop-after-turn`), by its
+  /// Asks the harness to stop the agent once its current tool call ends (`stop-after-turn`), by its
   /// `CODE/STAMP` address; the harness takes a stamp as a name.
   func stopAfterTurn(_ subject: AgentSubject?) {
     guard canStopAfterTurn(subject), let address = controlAddress(of: subject) else { return }

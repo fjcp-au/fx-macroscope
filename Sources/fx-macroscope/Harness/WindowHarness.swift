@@ -949,7 +949,7 @@ final class WindowHarness {
   /// 10.0.2's `canStopAgents`); false before the hello or with no harness.
   var offersAgentStop: Bool { connection?.client.canStopAgents ?? false }
 
-  /// Asks the harness to stop `agent` (`CODE/NAME`) when its turn ends (as-macs-3). No
+  /// Asks the harness to stop `agent` (`CODE/NAME`) once its current tool call ends (as-macs-3; 033541). No
   /// answer comes: its summary's `stop` follows.
   func stopAfterTurn(agent: String) {
     guard let client = connection?.client, client.canStopAgents else { return }

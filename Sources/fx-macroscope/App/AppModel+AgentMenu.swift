@@ -86,7 +86,7 @@ extension AppModel {
   /// Why an item is greyed out in the menu bar while several rows are selected.
   nonisolated static let selectOneNote = "Select one agent"
   /// Why Stop Now is greyed out on an agent stopped after its turn.
-  nonisolated static let stoppedNote = "It has stopped after its turn: Carry On or Restart it"
+  nonisolated static let stoppedNote = "It has stopped: Carry On or Restart it"
   /// Why Stop After This Turn is greyed out while a stop is on the agent.
   nonisolated static let stopOnNote = "A stop is already on it"
   /// Why Carry On is greyed out with no stop on the agent.
