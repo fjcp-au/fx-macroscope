@@ -186,7 +186,7 @@ class BuildSlot:
 
 TIMED_OUT_CODE: int = 124
 # a run stopped because its item was sent back (034137); never a test result
-SENT_BACK_CODE: int = 3
+SENT_BACK_CODE: int = 6
 SENT_BACK_NOTE: str = "item was sent back: run cancelled, nothing to rerun"
 SENT_BACK_POLL: Seconds = 15
 
