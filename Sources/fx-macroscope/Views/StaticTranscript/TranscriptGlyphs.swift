@@ -54,15 +54,16 @@ enum TranscriptGlyph: Equatable {
     case .tool:
       Self.icon(color) {
         [
-          // The wrench: a C-shaped head open toward the top right, its handle to the bottom left.
+          // The wrench (the mockup's `icon-tool`): a ring of radius 2.6 round (9.6, 4.4), open
+          // toward the top right, its handle to the bottom left.
           Self.line([
-            (12.06, 3.97), (11.77, 5.65), (10.46, 6.75), (8.75, 6.75), (7.43, 5.65),
-            (7.14, 3.97), (7.99, 2.48), (9.6, 1.9), (10.03, 1.94),
+            (12.16, 3.95), (11.85, 5.7), (10.49, 6.84), (8.71, 6.84), (7.35, 5.7),
+            (7.04, 3.95), (7.93, 2.41), (9.6, 1.8), (10.05, 1.84),
           ]),
-          Self.line([(8.4, 6.6), (2.4, 12.2)]),
-          // The screwdriver: an outlined handle at the top left, a thin shaft to the bottom right.
-          Self.line([(2.52, 0.68), (0.68, 2.52), (3.68, 5.52), (5.52, 3.68)], closed: true),
-          Self.line([(5, 5), (11.8, 11.8)]),
+          Self.line([(7.76, 6.24), (2, 12)]),
+          // The screwdriver: a thin shaft from the top left, ending in a handle at the bottom right.
+          Self.line([(3, 3), (9.4, 9.4)]),
+          Self.line([(9.4, 8.2), (10.6, 9.4), (12.4, 13), (13, 12.4), (9.4, 10.6)]),
         ]
       }
     case .info:
