@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib      import contextmanager
 from dataclasses     import dataclass, field
+from datetime        import datetime
 from enum            import Enum
 from pathlib         import Path
 from types           import FrameType
@@ -182,20 +183,55 @@ class BuildSlot:
 
 
 TIMED_OUT_CODE: int = 124
+# a run stopped because its item was sent back (034137); never a test result
+SENT_BACK_CODE: int = 3
+SENT_BACK_NOTE: str = "item was sent back: run cancelled, nothing to rerun"
+SENT_BACK_POLL: Seconds = 15
+AGENT_ITEM:    re.Pattern[str] = re.compile(r"bli-(\d{6})-")
+
+
+@dataclass
+class SentBack:
+    """
+    Asks build-queue whether this agent's item was sent back since the run started; the one place the answer is read.
+    A lead or coordinator (no bli-ID- in its name) is never sent back
+    """
+    since: str
+    item:  ItemID | None
+    queue: BuildQueue = field(default_factory=BuildQueue)
+
+    @classmethod
+    def from_environment(cls, queue: BuildQueue | None = None) -> Self:
+        found = AGENT_ITEM.search(os.environ.get("MICA_AGENT", ""))
+        since = datetime.now().astimezone().isoformat(timespec="seconds")
+        return cls(since=since, item=found.group(1) if found else None, queue=queue or BuildQueue())
+
+    def __call__(self) -> bool:
+        if self.item is None:
+            return False
+        try:
+            result = self.queue.call("sent-back", "--item", self.item, "--since", self.since)
+        except SlotRefused:
+            return False
+        return result.returncode == 0 and first_line(result.stdout).lower() == "yes"
 
 
 def run_build(argv: list[str], cwd: Path, tail_lines: int,
               env: dict[str, str] | None = None, timeout: float | None = None,
-              log: Path | None = None) -> subprocess.CompletedProcess[str]:
+              log: Path | None = None, stop_when: Callable[[], bool] | None = None,
+              check_every: Seconds = SENT_BACK_POLL) -> subprocess.CompletedProcess[str]:
     """
     Run a build, its output captured; stopped, it is stopped with everything it started, before the slot is freed,
     and the last tail_lines lines it wrote are printed, so a killed run still shows where it was.
     With a log, every chunk of output is appended to it as it arrives; past a timeout (seconds) the build is stopped
-    the same way and the result's exit code is TIMED_OUT_CODE
+    the same way and the result's exit code is TIMED_OUT_CODE.
+    With stop_when, it is asked every check_every seconds, and a yes stops the build the same way, with SENT_BACK_CODE
     """
     chunks: list[bytes] = []
     deadline  = None if timeout is None else time.monotonic() + timeout
     timed_out = False
+    sent_back = False
+    next_check = time.monotonic() + check_every
     # in the caller's process group, never a new one: the toolbox's own kill of the group must still reach the build
     with subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as build, \
             selectors.DefaultSelector() as ready:
@@ -209,7 +245,12 @@ def run_build(argv: list[str], cwd: Path, tail_lines: int,
                 if left is not None and left <= 0:
                     timed_out = True
                     break
-                if not ready.select(left):
+                if stop_when and time.monotonic() >= next_check:
+                    next_check = time.monotonic() + check_every
+                    if stop_when():
+                        sent_back = True
+                        break
+                if not ready.select(check_every if left is None else min(left, check_every)):
                     continue
                 if not (chunk := os.read(fd, CHUNK)):
                     break
@@ -217,7 +258,7 @@ def run_build(argv: list[str], cwd: Path, tail_lines: int,
                 if logged:
                     logged.write(chunk)
                     logged.flush()
-            if timed_out:
+            if timed_out or sent_back:
                 with signals_ignored():
                     BuildTree.from_host(build).stop()
                     chunks.extend(drain(fd))
@@ -232,7 +273,8 @@ def run_build(argv: list[str], cwd: Path, tail_lines: int,
         finally:
             if logged:
                 logged.close()
-    return subprocess.CompletedProcess(argv, TIMED_OUT_CODE if timed_out else build.returncode, decoded(chunks))
+    return subprocess.CompletedProcess(argv, SENT_BACK_CODE if sent_back else TIMED_OUT_CODE if timed_out else build.returncode,
+                                       decoded(chunks))
 
 
 def decoded(chunks: list[bytes]) -> str:

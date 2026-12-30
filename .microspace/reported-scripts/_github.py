@@ -19,9 +19,12 @@ PASSED_EXIT:   int = 0
 FAILED_EXIT:   int = 1
 REFUSED_EXIT:  int = 2
 WAITING_EXIT:  int = 5
+# the item was sent back (034137): the run is cancelled, nothing to rerun
+SENT_BACK_EXIT: int = 3
+SENT_BACK_NOTE: str = "item was sent back: run cancelled, nothing to rerun"
 REPO:          str = "fjcp-au/fx-macroscope"
 WORKFLOW:      str = "ci.yml"
-GH_COMMANDS:   frozenset[tuple[str, str]] = frozenset({("workflow", "run"), ("run", "list"), ("run", "view"), ("run", "download")})
+GH_COMMANDS:   frozenset[tuple[str, str]] = frozenset({("workflow", "run"), ("run", "list"), ("run", "view"), ("run", "download"), ("run", "cancel")})
 GH_FLAGS:      frozenset[str] = frozenset({"--ref", "--workflow", "--commit", "--limit", "--json", "--log-failed", "--dir", "--name", "-f"})
 LOG_TAIL:      int = 40
 FOUND_SECONDS: Seconds = 120
@@ -46,6 +49,8 @@ class GitHubRun:
     sleep:   Callable[[Seconds], None] = time.sleep
     suite:   str | None = None
     tag:     str | None = None
+    # asked on each poll while waiting; a yes cancels the run (034137)
+    sent_back: Callable[[], bool] = lambda: False
 
     @classmethod
     def from_root(cls, root: Path) -> Self:
@@ -61,6 +66,10 @@ class GitHubRun:
         except RunRefused as refusal:
             print(f"refused: {refusal}")
             return REFUSED_EXIT
+
+        if run.get("sent_back"):
+            print(SENT_BACK_NOTE)
+            return SENT_BACK_EXIT
 
         if run["status"] != "completed":
             print(f"still running after {WAIT_SECONDS:.0f} s: {run['url']}\nrun the same tool again to keep waiting for it")
@@ -143,8 +152,20 @@ class GitHubRun:
 
         while run["status"] != "completed" and time.monotonic() < deadline:
             self.sleep(POLL_SECONDS)
+            if self.sent_back():
+                return self.cancelled(run)
             run = json.loads(self.gh("run", "view", str(run["databaseId"]), "--json", RUN_FIELDS))
         return run
+
+    def cancelled(self, run: dict[str, object]) -> dict[str, object]:
+        """
+        The run, cancelled on GitHub as its item was sent back; a cancel that fails is said, and the run ends on its own
+        """
+        try:
+            self.gh("run", "cancel", str(run["databaseId"]))
+        except RunRefused as refusal:
+            print(f"the run could not be cancelled, it ends on its own: {refusal}")
+        return {**run, "sent_back": True}
 
     def to_failure_log(self, run: dict[str, object]) -> str:
         lines = self.gh("run", "view", str(run["databaseId"]), "--log-failed", check=False).splitlines()

@@ -6,6 +6,7 @@ and a release or a finished run's app is downloaded, checked and put where make-
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -426,3 +427,48 @@ class TestMakeAppRun:
 
 def test_host_tool_runs_a_command() -> None:
     assert make_app.host_tool(["/bin/echo", "hi"]).stdout == "hi\n"
+
+
+class TestSentBackCancelsTheRun:
+    RUNNING: dict[str, Any] = {"databaseId": 7, "status": "in_progress", "conclusion": None, "url": "https://run/7"}
+
+    def github(self, tmp_path: Path, answers: list[bool], calls: list[list[str]]) -> Any:
+        import _github
+
+        def command(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, json.dumps(self.RUNNING), "")
+
+        asked = iter(answers)
+        return _github.GitHubRun(root=tmp_path, command=command, sleep=lambda seconds: None, sent_back=lambda: next(asked))
+
+    def test_a_send_back_cancels_the_run_and_says_so(self, tmp_path: Path) -> None:
+        calls: list[list[str]] = []
+        run = self.github(tmp_path, [True], calls).wait_for(self.RUNNING)
+        assert run["sent_back"]
+        assert calls == [["gh", "run", "cancel", "7", "--repo", "fjcp-au/fx-macroscope"]]
+
+    def test_no_send_back_keeps_waiting_until_the_run_ends(self, tmp_path: Path) -> None:
+        calls: list[list[str]] = []
+        run = self.github(tmp_path, [False, False], calls).wait_for({**self.RUNNING, "status": "in_progress"})
+        assert "sent_back" not in run or not run["sent_back"]
+
+    def test_a_cancel_that_fails_is_said_and_still_a_send_back(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        import _github
+
+        def command(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(argv, 1, "", "no network")
+
+        github = _github.GitHubRun(root=tmp_path, command=command, sleep=lambda seconds: None, sent_back=lambda: True)
+        assert github.wait_for(self.RUNNING)["sent_back"]
+        assert "could not be cancelled" in capsys.readouterr().out
+
+    def test_execute_exits_with_the_send_back_code_and_not_the_replaced_run_message(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        import _github
+
+        github = self.github(tmp_path, [True], [])
+        object.__setattr__(github, "to_pushed_commit", lambda: ("abc", "main"))
+        object.__setattr__(github, "to_run", lambda commit, branch: self.RUNNING)
+        assert github.execute() == _github.SENT_BACK_EXIT
+        out = capsys.readouterr().out
+        assert "item was sent back" in out and "replaced" not in out
