@@ -189,32 +189,27 @@ TIMED_OUT_CODE: int = 124
 SENT_BACK_CODE: int = 3
 SENT_BACK_NOTE: str = "item was sent back: run cancelled, nothing to rerun"
 SENT_BACK_POLL: Seconds = 15
-AGENT_ITEM:    re.Pattern[str] = re.compile(r"bli-(\d{6})-")
 
 
 @dataclass
 class SentBack:
     """
     Asks build-queue whether this agent's item was sent back since the run started; the one place the answer is read.
-    A lead or coordinator (no bli-ID- in its name) is never sent back
+    build-queue reads the item from MICA_AGENT itself, and answers no for a lead or coordinator
     """
     since: str
-    item:  ItemID | None
     queue: BuildQueue = field(default_factory=BuildQueue)
     # set on the first yes: a stopped run's code can't say it, since a build may exit with SENT_BACK_CODE itself
     fired: bool       = False
 
     @classmethod
     def from_environment(cls, queue: BuildQueue | None = None) -> Self:
-        found = AGENT_ITEM.search(os.environ.get("MICA_AGENT", ""))
         since = datetime.now().astimezone().isoformat(timespec="seconds")
-        return cls(since=since, item=found.group(1) if found else None, queue=queue or BuildQueue())
+        return cls(since=since, queue=queue or BuildQueue())
 
     def __call__(self, since: str | None = None) -> bool:
-        if self.item is None:
-            return False
         try:
-            result = self.queue.call("sent-back", "--item", self.item, "--since", since or self.since)
+            result = self.queue.call("sent-back", "--since", since or self.since)
         except SlotRefused:
             return False
         self.fired = self.fired or (result.returncode == 0 and first_line(result.stdout).lower() == "yes")
