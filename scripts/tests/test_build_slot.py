@@ -531,3 +531,31 @@ class TestSentBack:
                                                           stop_when=lambda: True, check_every=0.01).returncode)
         assert code == slot.SENT_BACK_CODE
         assert stub.calls()[-1] == FREE
+
+    def test_a_hand_claim_is_freed_after_a_send_back_stop(self, stub: Stub, tmp_path: Path) -> None:
+        stub.answer("claim", "go (your hand claim)\n")
+        stub.answer("sent-back", "yes\n")
+        asked = slot.SentBack(since="t", item="051737", queue=slot.BuildQueue(stub.path))
+        held  = stub.slot()
+        held.sent_back = asked
+        held.around(lambda: slot.run_build(["/bin/sh", "-c", "exec sleep 30"], cwd=tmp_path, tail_lines=5,
+                                           stop_when=asked, check_every=0.01).returncode)
+        assert asked.fired
+        assert stub.calls()[-1] == FREE
+
+    def test_a_hand_claim_stays_held_when_nothing_was_sent_back(self, stub: Stub, tmp_path: Path) -> None:
+        stub.answer("claim", "go (your hand claim)\n")
+        stub.answer("sent-back", "no\n")
+        asked = slot.SentBack(since="t", item="051737", queue=slot.BuildQueue(stub.path))
+        held  = stub.slot()
+        held.sent_back = asked
+        held.around(lambda: slot.run_build(["/bin/sh", "-c", "exit 3"], cwd=tmp_path, tail_lines=5,
+                                           stop_when=asked, check_every=0.01).returncode)
+        assert not asked.fired
+        assert FREE not in stub.calls()
+
+    def test_a_build_that_exits_with_the_send_back_code_itself_is_not_a_send_back(self, tmp_path: Path) -> None:
+        asked = slot.SentBack(since="t", item=None)
+        done  = slot.run_build(["/bin/sh", "-c", f"exit {slot.SENT_BACK_CODE}"], cwd=tmp_path, tail_lines=5, stop_when=asked)
+        assert done.returncode == slot.SENT_BACK_CODE
+        assert not asked.fired

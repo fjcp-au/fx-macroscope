@@ -30,7 +30,7 @@ LOG_TAIL:      int = 40
 FOUND_SECONDS: Seconds = 120
 WAIT_SECONDS:  Seconds = 2700
 POLL_SECONDS:  Seconds = 15
-RUN_FIELDS:    str = "databaseId,status,conclusion,url,headBranch,displayTitle"
+RUN_FIELDS:    str = "databaseId,status,conclusion,url,headBranch,displayTitle,createdAt"
 
 type Command = Callable[[list[str], Path], subprocess.CompletedProcess[str]]
 
@@ -49,8 +49,12 @@ class GitHubRun:
     sleep:   Callable[[Seconds], None] = time.sleep
     suite:   str | None = None
     tag:     str | None = None
-    # asked on each poll while waiting; a yes cancels the run (034137)
-    sent_back: Callable[[], bool] = lambda: False
+    # asked on each poll while waiting, with the run's own start time (a mark older than the run is not about it); a yes
+    # ends the wait and cancels the run (034137)
+    sent_back: Callable[[str | None], bool] = lambda since: False
+    # the item's id: a run this tool did not start is cancelled only on that item's own bli-ID- branch. Until build-queue
+    # names the run on the claim (032439), a found run on any other branch is left running
+    item:      str | None = None
 
     @classmethod
     def from_root(cls, root: Path) -> Self:
@@ -132,7 +136,7 @@ class GitHubRun:
         while time.monotonic() < deadline:
             self.sleep(POLL_SECONDS)
             if found := self.find(commit):
-                return found
+                return {**found, "started": True}
         raise RunRefused(f"no run of {WORKFLOW} appeared for {commit[:7]} within {FOUND_SECONDS:.0f} s")
 
     def find(self, commit: str) -> dict[str, object] | None:
@@ -149,18 +153,24 @@ class GitHubRun:
 
     def wait_for(self, run: dict[str, object]) -> dict[str, object]:
         deadline = time.monotonic() + WAIT_SECONDS
+        started  = bool(run.get("started"))
 
         while run["status"] != "completed" and time.monotonic() < deadline:
             self.sleep(POLL_SECONDS)
-            if self.sent_back():
-                return self.cancelled(run)
+            if self.sent_back(str(run["createdAt"]) if run.get("createdAt") else None):
+                return self.cancelled(run, started)
             run = json.loads(self.gh("run", "view", str(run["databaseId"]), "--json", RUN_FIELDS))
         return run
 
-    def cancelled(self, run: dict[str, object]) -> dict[str, object]:
+    def cancelled(self, run: dict[str, object], started: bool) -> dict[str, object]:
         """
-        The run, cancelled on GitHub as its item was sent back; a cancel that fails is said, and the run ends on its own
+        The run, cancelled on GitHub as its item was sent back; a cancel that fails is said, and the run ends on its own.
+        A run this tool did not start is cancelled only on the item's own branch
         """
+        own = started or (self.item is not None and str(run.get("headBranch", "")).startswith(f"bli-{self.item}-"))
+        if not own:
+            print(f"the run {run['url']} was not started by this tool, nor on this item's branch: left running")
+            return {**run, "sent_back": True}
         try:
             self.gh("run", "cancel", str(run["databaseId"]))
         except RunRefused as refusal:
