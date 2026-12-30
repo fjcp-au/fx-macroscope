@@ -100,7 +100,7 @@ struct AuditRowPresentation: Equatable {
     if row.nanoDropped != nil { return "exclamationmark.triangle" }
     if row.resumeQueue != nil { return "arrow.clockwise.circle" }
     switch row.entry.kind {
-    case AuditKind.toolCall: return "wrench.and.screwdriver"
+    case AuditKind.toolCall: return ToolCallsLook.symbol
     case AuditKind.approval: return "hand.raised"
     case AuditKind.scriptRun: return "scroll"
     case AuditKind.agent: return "person"
