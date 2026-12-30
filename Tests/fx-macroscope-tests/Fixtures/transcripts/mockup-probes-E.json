@@ -6,7 +6,7 @@
     {"section": 5, "x": 612, "y": 470, "hex": "#18191C", "what": "the first command field's fill, right of its text (E, svg:766)"},
     {"section": 5, "x": 612, "y": 600, "hex": "#18191C", "what": "the comment field's fill, right of its placeholder (E, svg:774)"},
     {"section": 5, "x": 16, "y": 483, "hex": "#343537", "what": "the first command field's outline, its left edge (E, svg:766)"},
-    {"section": 5, "x": 21, "y": 424, "hex": "#A0A0A0", "what": "the heading's tool icon, the screwdriver shaft (E, svg:760)"}
+    {"section": 5, "x": 20.5, "y": 423.5, "hex": "#A0A0A0", "what": "the heading's tool icon, the screwdriver shaft at its pixel (4, 4) in the pixel's centre, clear of the badge's dark backing (E, svg:760)"}
   ],
   "frames": [],
   "cursors": []
