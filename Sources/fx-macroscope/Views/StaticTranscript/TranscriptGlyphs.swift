@@ -12,13 +12,9 @@ import AppKit
 ///   the rest appear only here.
 enum TranscriptGlyph: Equatable {
   // Icons (`svg:25-55`).
-  case terminal
-  case pencil
+  /// The one icon every tool call shows (003615): a wrench and a screwdriver.
+  case tool
   case info
-  case doc
-  case photo
-  case commit
-  case mail
   // Marks (`svg:63-105`).
   case markOK
   case markFailed
@@ -28,17 +24,9 @@ enum TranscriptGlyph: Equatable {
   case spinner(step: Int)
   case badgeUnsandboxed
 
-  /// The icon for a tool, by its normalized name (`ToolFormat.normalized`): the terminal for
-  /// `run-shell`, every script tool and any tool the mockup doesn't draw.
+  /// The icon for a tool: the one generic tool icon for every tool, whatever its name (003615).
   static func icon(forTool name: String) -> TranscriptGlyph {
-    switch name {
-    case "edit-file", "write-file", "file-edit": .pencil
-    case "read-file", "file-view", "fetch-url": .doc
-    case "read-binary", "chrome-screenshot": .photo
-    case _ where name.hasPrefix("git-"): .commit
-    case _ where name.hasPrefix("mail-"): .mail
-    default: .terminal
-    }
+    .tool
   }
 
   /// The glyph's own colours (only here: the palette doesn't have them).
@@ -63,19 +51,16 @@ enum TranscriptGlyph: Equatable {
     transform.scaleX(by: rect.width / Self.side, yBy: rect.height / Self.side)
     transform.concat()
     switch self {
-    case .terminal:
+    case .tool:
       Self.icon(color) {
         [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 1.75, width: 12.5, height: 10.5), xRadius: 2, yRadius: 2),
-          Self.line([(3.5, 5), (5.8, 7), (3.5, 9)]),
-          Self.line([(7.2, 9.4), (10.4, 9.4)]),
-        ]
-      }
-    case .pencil:
-      Self.icon(color) {
-        [
-          Self.line([(2, 12), (2.6, 9.4), (9.6, 2.4), (11.6, 4.4), (4.6, 11.4)], closed: true),
-          Self.line([(8.4, 3.6), (10.4, 5.6)]),
+          // The wrench: an open ring at the top right and its handle running to the bottom left.
+          Self.circle(10, 4, 2.6),
+          Self.line([(8.2, 5.8), (2.2, 11.8)]),
+          Self.line([(10.6, 3.4), (12.6, 1.4)]),
+          // The screwdriver: a handle at the top left and a shaft running to the bottom right.
+          Self.line([(1.5, 1.5), (4.2, 4.2)]),
+          Self.line([(4.2, 4.2), (11.8, 11.8)]),
         ]
       }
     case .info:
@@ -84,36 +69,6 @@ enum TranscriptGlyph: Equatable {
           Self.circle(7, 7, 6),
           Self.line([(7, 6.4), (7, 10.2)]),
           Self.circle(7, 4.1, 0.5),
-        ]
-      }
-    case .doc:
-      Self.icon(color) {
-        [
-          Self.line([(3, 1), (8.5, 1), (11.5, 4), (11.5, 13), (3, 13)], closed: true),
-          Self.line([(8.5, 1), (8.5, 4), (11.5, 4)]),
-        ]
-      }
-    case .photo:
-      Self.icon(color) {
-        [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 1.75, width: 12.5, height: 10.5), xRadius: 2, yRadius: 2),
-          Self.line([(2.5, 10.5), (5.5, 7), (8, 9.5), (9.5, 8), (11.5, 10.5)]),
-          Self.circle(9.8, 4.8, 1),
-        ]
-      }
-    case .commit:
-      Self.icon(color) {
-        [
-          Self.circle(7, 7, 2.6),
-          Self.line([(0.5, 7), (4.4, 7)]),
-          Self.line([(9.6, 7), (13.5, 7)]),
-        ]
-      }
-    case .mail:
-      Self.icon(color) {
-        [
-          NSBezierPath(roundedRect: CGRect(x: 0.75, y: 2.75, width: 12.5, height: 8.5), xRadius: 1.5, yRadius: 1.5),
-          Self.line([(1.5, 3.5), (7, 8), (12.5, 3.5)]),
         ]
       }
     case .markOK:

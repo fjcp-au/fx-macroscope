@@ -62,7 +62,7 @@ struct StaticSharedRowsTests {
   }
 
   private func shellState(_ result: StaticSharedRows.CallResult = .done) -> StaticSharedRows.ChipState {
-    StaticSharedRows.ChipState(result: result, name: "run-shell", icon: .terminal)
+    StaticSharedRows.ChipState(result: result, name: "run-shell", icon: .tool)
   }
 
   /// Within half a point (text rects come from font metrics).
@@ -83,7 +83,7 @@ struct StaticSharedRowsTests {
     #expect(painted.drawnStrokes.first?.frame == CGRect(x: 0, y: 0, width: 608, height: 38))
     #expect(painted.drawnOutlineWidths == [CGFloat(1)])
     let glyphs = painted.drawnGlyphs
-    #expect(glyphs.map(\.glyph) == [.terminal, .markOK])
+    #expect(glyphs.map(\.glyph) == [.tool, .markOK])
     #expect(glyphs.first?.frame == CGRect(x: 10, y: 11, width: 14, height: 14), "1 pt above centre, as drawn")
     #expect(glyphs.first?.color == S.tagInk)
     #expect(glyphs.last?.frame == CGRect(x: 582, y: 12, width: 14, height: 14))
@@ -123,7 +123,7 @@ struct StaticSharedRowsTests {
     #expect(tag?.frame == CGRect(x: 0, y: 0, width: 118, height: 114), "one tag, full height")
     let glyphs = painted.drawnGlyphs
     #expect(glyphs.first?.frame == CGRect(x: 10, y: 50, width: 14, height: 14), "the icon centred")
-    #expect(glyphs.map(\.glyph) == [.terminal, .markOK], "one mark, on the first row")
+    #expect(glyphs.map(\.glyph) == [.tool, .markOK], "one mark, on the first row")
     let texts = painted.drawnTextFrames
     #expect(texts.map(\.text.string) == ["run-shell", "git status", "make", "make test"])
     if texts.count == 4 {
@@ -264,7 +264,7 @@ struct StaticSharedRowsTests {
     line.unsandboxed = true
     let painted = laid(StaticSharedRows.chip(line, state: shellState()))
     let glyphs = painted.drawnGlyphs
-    #expect(glyphs.map(\.glyph) == [.terminal, .badgeUnsandboxed, .markOK])
+    #expect(glyphs.map(\.glyph) == [.tool, .badgeUnsandboxed, .markOK])
     #expect(glyphs.dropFirst().first?.frame == CGRect(x: 17, y: 17, width: 14, height: 14), "the icon's (x + 7, y + 6)")
     #expect(painted.drawnStrings.first == "run-shell")
   }
@@ -366,7 +366,7 @@ struct StaticSharedRowsTests {
     let painted = try #require(parts(of: call, in: pane).first as? StaticPaintedRow)
     _ = painted.layout(forWidth: Self.cellWidth)
     #expect(painted.drawnStrings.first == "run-shell", "\(painted.drawnStrings)")
-    #expect(painted.drawnGlyphs.first?.glyph == .terminal)
+    #expect(painted.drawnGlyphs.first?.glyph == .tool)
   }
 
   @Test func aGitCommitAndAMailWithACopyShowTheirValues() throws {
@@ -392,9 +392,9 @@ struct StaticSharedRowsTests {
     _ = commit.layout(forWidth: 960)
     _ = mail.layout(forWidth: 960)
     #expect(commit.drawnStrings == ["git-commit", "Mockup: a friendlier transcript"])
-    #expect(commit.drawnGlyphs.first?.glyph == .commit)
+    #expect(commit.drawnGlyphs.first?.glyph == .tool)
     #expect(mail.drawnStrings == ["mail-send", "arch/tech-lead, copy to wow/flow-lead"])
-    #expect(mail.drawnGlyphs.first?.glyph == .mail)
+    #expect(mail.drawnGlyphs.first?.glyph == .tool)
   }
 
   @Test func aPlaceNoticeAfterHumansMessageMakesNoRow() throws {

@@ -79,9 +79,9 @@ struct TranscriptGlyphsTests {
   }
 
   @Test func anIconIsAnOutlineInTheColourGiven() throws {
-    let drawn = try Drawn(.terminal, color: StaticTranscriptStyle.hex(0xFF0000))
-    #expect(near(drawn.pixel(7, 1.75), rgb(0xFF0000)), "the frame's top: \(drawn.pixel(7, 1.75))")
-    #expect(drawn.pixel(9, 6) == clear, "no fill: \(drawn.pixel(9, 6))")
+    let drawn = try Drawn(.tool, color: StaticTranscriptStyle.hex(0xFF0000))
+    #expect(near(drawn.pixel(8, 8), rgb(0xFF0000)), "the screwdriver's shaft: \(drawn.pixel(8, 8))")
+    #expect(drawn.pixel(12, 8) == clear, "no fill: \(drawn.pixel(12, 8))")
   }
 
   @Test func theBadgeIsAYellowTriangle() throws {
@@ -98,13 +98,12 @@ struct TranscriptGlyphsTests {
     #expect(turned.pixel(7, 2)[3] < 255, "step 2: the top spoke is fainter")
   }
 
-  @Test func eachToolGetsTheMockupsIcon() {
-    #expect(TranscriptGlyph.icon(forTool: "run-shell") == .terminal)
-    #expect(TranscriptGlyph.icon(forTool: "swift-test") == .terminal)
-    #expect(TranscriptGlyph.icon(forTool: "edit-file") == .pencil)
-    #expect(TranscriptGlyph.icon(forTool: "read-file") == .doc)
-    #expect(TranscriptGlyph.icon(forTool: "read-binary") == .photo)
-    #expect(TranscriptGlyph.icon(forTool: "git-commit") == .commit)
-    #expect(TranscriptGlyph.icon(forTool: "mail-send") == .mail)
+  @Test func everyToolGetsTheGenericToolIcon() {
+    for name in [
+      "run-shell", "swift-test", "edit-file", "read-file", "read-binary", "ask-human", "git-commit",
+      "mail-send", "some-unknown-tool",
+    ] {
+      #expect(TranscriptGlyph.icon(forTool: name) == .tool, "\(name)")
+    }
   }
 }

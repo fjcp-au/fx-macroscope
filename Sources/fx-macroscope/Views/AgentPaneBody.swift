@@ -1132,7 +1132,7 @@ struct TranscriptGlyphImage: NSViewRepresentable {
 
 /// `TranscriptGlyphImage`'s view.
 final class TranscriptGlyphView: NSView {
-  var glyph = TranscriptGlyph.terminal { didSet { if glyph != oldValue { needsDisplay = true } } }
+  var glyph = TranscriptGlyph.tool { didSet { if glyph != oldValue { needsDisplay = true } } }
   var badge = false { didSet { if badge != oldValue { needsDisplay = true } } }
   var color = StaticTranscriptStyle.onBackgroundSecondary { didSet { needsDisplay = true } }
 
