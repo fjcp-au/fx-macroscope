@@ -186,7 +186,8 @@ def test_ci_yml_is_valid_yaml_with_the_two_inputs_and_a_whole_run_name() -> None
 class FakeRun:
     made: list[FakeRun] = []
 
-    def __init__(self, root: Path, suite: str | None = None, tag: str | None = None, filter: str | None = None) -> None:
+    def __init__(self, root: Path, suite: str | None = None, tag: str | None = None, filter: str | None = None,
+                 sent_back: Any = None) -> None:
         self.root, self.suite, self.tag, self.filter = root, suite, tag, filter
         self.calls: list[tuple[str, ...]] = []
         FakeRun.made.append(self)
@@ -479,9 +480,19 @@ class TestSentBackCancelsTheRun:
         assert (_github.SENT_BACK_NOTE, _github.SENT_BACK_EXIT) == (_build_slot.SENT_BACK_NOTE, _build_slot.SENT_BACK_CODE)
 
     def test_no_send_back_keeps_waiting_until_the_run_ends(self, tmp_path: Path) -> None:
+        import _github
+
+        done = {**self.RUNNING, "status": "completed", "conclusion": "success"}
         calls: list[list[str]] = []
-        run = self.github(tmp_path, [False, False], calls).wait_for({**self.RUNNING, "status": "in_progress"})
-        assert "sent_back" not in run or not run["sent_back"]
+
+        def command(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, json.dumps(done), "")
+
+        github = _github.GitHubRun(root=tmp_path, command=command, sleep=lambda seconds: None, sent_back=lambda since: False)
+        run = github.wait_for(self.RUNNING)
+        assert run["status"] == "completed"
+        assert all(call[1:3] != ["run", "cancel"] for call in calls)
 
     def test_a_cancel_that_fails_is_said_and_still_a_send_back(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         import _github
