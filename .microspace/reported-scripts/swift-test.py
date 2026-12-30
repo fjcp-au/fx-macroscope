@@ -151,7 +151,7 @@ def github_run(argv: list[str]) -> int:
         return GITHUB_REFUSED
     sent_back = SentBack.from_environment()
     return FilteredGitHubRun(root=root, suite=GITHUB_SUITE, filter=args.filter,
-                             sent_back=sent_back, item=sent_back.item).execute()
+                             sent_back=sent_back).execute()
 
 
 @dataclass(frozen=True)

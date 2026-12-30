@@ -52,9 +52,6 @@ class GitHubRun:
     # asked on each poll while waiting, with the run's own start time (a mark older than the run is not about it); a yes
     # ends the wait and cancels the run (034137)
     sent_back: Callable[[str | None], bool] = lambda since: False
-    # the item's id: a run this tool did not start is cancelled only on that item's own bli-ID- branch. Until build-queue
-    # names the run on the claim (032439), a found run on any other branch is left running
-    item:      str | None = None
 
     @classmethod
     def from_root(cls, root: Path) -> Self:
@@ -65,6 +62,9 @@ class GitHubRun:
             commit, branch = self.to_pushed_commit()
             print(f"checkout: {self.root}\ncommit: {commit} on {branch}")
             run = self.to_run(commit, branch)
+            # a found run counts as this tool's own on the checkout's branch; until build-queue names the run on the
+            # claim (032439), a found run on any other branch is left running
+            run = {**run, "started": bool(run.get("started")) or run.get("headBranch") == branch}
             print(f"run: {run['url']}")
             run = self.wait_for(run)
         except RunRefused as refusal:
@@ -165,11 +165,10 @@ class GitHubRun:
     def cancelled(self, run: dict[str, object], started: bool) -> dict[str, object]:
         """
         The run, cancelled on GitHub as its item was sent back; a cancel that fails is said, and the run ends on its own.
-        A run this tool did not start is cancelled only on the item's own branch
+        A run this tool did not start is cancelled only on the checkout's own branch (marked started by execute)
         """
-        own = started or (self.item is not None and str(run.get("headBranch", "")).startswith(f"bli-{self.item}-"))
-        if not own:
-            print(f"the run {run['url']} was not started by this tool, nor on this item's branch: left running")
+        if not started:
+            print(f"the run {run['url']} was not started by this tool, nor on this checkout's branch: left running")
             return {**run, "sent_back": True}
         try:
             self.gh("run", "cancel", str(run["databaseId"]))
