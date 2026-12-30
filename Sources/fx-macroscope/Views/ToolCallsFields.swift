@@ -11,12 +11,12 @@ import SwiftUI
 enum ToolCallsPart: Equatable {
   /// A label, then its value in `primaryInk`: prose, which wraps at the content width.
   case value(label: String, lines: [String])
-  /// A label, then "None" in `secondaryInk`: a stream that had nothing (`svg:592-595`).
+  /// A label, then "None" in `secondaryInk`: a stream that had nothing (`svg:572-575`).
   case none(label: String)
   /// A label, then a field that never wraps: its own lines, at their own height.
   case field(label: String, lines: [String])
   /// A label, then a stream's field: it fits its lines, and grows until the panel is full,
-  /// never under three lines (`svg:459`).
+  /// never under three lines (`svg:439`).
   case stream(label: String, lines: [String])
   /// How the call ended: the word (`Succeeded`), the cell's mark after it, then the exit code.
   case result(word: String, mark: TranscriptGlyph?, exitCode: Int?)
@@ -24,56 +24,56 @@ enum ToolCallsPart: Equatable {
   case cards([[ToolCallsPart]])
 }
 
-/// The panel's places and type (`svg:356-422`, `svg:505-600`, `svg:664-691`, `svg:811-846`):
+/// The panel's places and type (`svg:336-402`, `svg:485-580`, `svg:644-671`, `svg:791-826`):
 /// down from the band's bottom and in from the panel's left edge.
 enum ToolCallsMetrics {
-  /// The content's inset, left and right (`svg:356`).
+  /// The content's inset, left and right (`svg:336`).
   static let inset: CGFloat = 20
-  /// The first label's baseline below the band (`svg:361`).
+  /// The first label's baseline below the band (`svg:341`).
   static let firstLabel: CGFloat = 30
-  /// A label's baseline to its value's first baseline (`svg:369-370`).
+  /// A label's baseline to its value's first baseline (`svg:349-350`).
   static let labelToValue: CGFloat = 20
-  /// A label's baseline to its field's top (`svg:363`).
+  /// A label's baseline to its field's top (`svg:343`).
   static let labelToField: CGFloat = 10
-  /// A value's last baseline, or a field's bottom, to the next label's baseline (`svg:369`).
+  /// A value's last baseline, or a field's bottom, to the next label's baseline (`svg:349`).
   static let toNextLabel: CGFloat = 32
-  /// The result's word to its exit code (`svg:420-422`).
+  /// The result's word to its exit code (`svg:400-402`).
   static let resultToExitCode: CGFloat = 22
-  /// The result's word to its mark, and the mark's top above the baseline (`svg:421`).
+  /// The result's word to its mark, and the mark's top above the baseline (`svg:401`).
   static let markGap: CGFloat = 8
   static let markRise: CGFloat = 11
-  /// The last baseline to the content's foot (`svg:422`).
+  /// The last baseline to the content's foot (`svg:402`).
   static let bottom: CGFloat = 28
   /// A field: its text's x, its first baseline below its top, its height around its lines
-  /// (`svg:363-378`).
+  /// (`svg:343-358`).
   static let fieldTextX: CGFloat = 10
   static let fieldFirstBaseline: CGFloat = 19
   static let fieldPadding: CGFloat = 16
-  /// A stream's field is never shorter than this many lines (`svg:459`).
+  /// A stream's field is never shorter than this many lines (`svg:439`).
   static let streamMinLines = 3
-  /// A card: in from the panel's sides, below the band and apart (`svg:517-519`).
+  /// A card: in from the panel's sides, below the band and apart (`svg:497-499`).
   static let cardInset: CGFloat = 16
   static let cardGap: CGFloat = 16
-  /// A card's head band, its words' x and baseline, and "of M" after "Command N" (`svg:520-521`).
+  /// A card's head band, its words' x and baseline, and "of M" after "Command N" (`svg:500-501`).
   static let cardHead: CGFloat = 32
   static let cardTextX: CGFloat = 12
   static let cardHeadBaseline: CGFloat = 21
   static let cardOfGap: CGFloat = 6
-  /// Inside a card: the first label below the head, the foot below the last baseline (`svg:523`).
+  /// Inside a card: the first label below the head, the foot below the last baseline (`svg:503`).
   static let cardFirstLabel: CGFloat = 30
   static let cardBottom: CGFloat = 20
   /// After the cards, the call's own parts start as under the band.
   static let afterCards: CGFloat = 30
-  /// The scrollers' thickness, and their places in a field (`svg:367`, `svg:416`).
+  /// The scrollers' thickness, and their places in a field (`svg:347`, `svg:396`).
   static let scroller: CGFloat = 3
   static let horizontalScrollerX: CGFloat = 8
   static let horizontalScrollerRise: CGFloat = 6
   static let verticalScrollerInset: CGFloat = 7
   static let verticalScrollerTop: CGFloat = 6
-  /// A selected line's top above its baseline (`svg:388-389`).
+  /// A selected line's top above its baseline (`svg:368-369`).
   static let selectionRise: CGFloat = 13
 
-  // The panel's frame, band and arrow (package F1, `svg:352-358`), from the frame's top-left.
+  // The panel's frame, band and arrow (package F1, `svg:332-338`), from the frame's top-left.
   /// The frame stands 12 in from the column on every side.
   /// Its corners are `StaticTranscriptStyle.panelRadius`.
   static let frameInset: CGFloat = 12
@@ -90,7 +90,7 @@ enum ToolCallsMetrics {
   static let arrowBase: CGFloat = 16
   static let arrowTip: CGFloat = 23
   /// The panel's own scroller: its left edge 6 in from the right, 6 from the band and the
-  /// bottom (`svg:605`).
+  /// bottom (`svg:585`).
   static let panelScrollerInset: CGFloat = 6
 
   static let line = StaticTranscriptStyle.lineSpacing
@@ -330,7 +330,7 @@ enum ToolCallsParts {
   }
 
   /// "In the sandbox, in $/", then "Approved by the human at 23:12:05" when approved: empty when
-  /// nothing is known (`svg:820-822`).
+  /// nothing is known (`svg:800-802`).
   static func whereItRan(
     sandboxed: Bool?, cwd: String?, decision: (label: String, at: Date?)?, timeZone: TimeZone
   ) -> [String] {
@@ -376,7 +376,7 @@ enum ToolCallsParts {
   }
 
   /// The human's message: his words, when he sent it, where he was, the agent's working folder,
-  /// the file open in the viewer and the agent (`svg:664-691`).
+  /// the file open in the viewer and the agent (`svg:644-671`).
   /// - `agent`: the agent's address; `role`: its role, left out when nil.
   /// - `folder`: the working folder's words (`workingFolder`), left out when nil.
   @MainActor static func message(
@@ -409,7 +409,7 @@ enum ToolCallsParts {
     return parts
   }
 
-  /// The agent's working folder as the message shows it (`svg:684-685`): its microspace's
+  /// The agent's working folder as the message shows it (`svg:664-665`): its microspace's
   /// folder, then the subdirectory it works in, and "(the agent's home)" when that is its home
   /// (`fx-agents-arch (the agent's home)`). `workdir` and `home` are in `Workdir`'s form; nil
   /// is the root.
@@ -431,12 +431,12 @@ enum ToolCallsParts {
     return words.prefix(1).uppercased() + words.dropFirst()
   }
 
-  /// "Tuesday 22 December 2026, 22:36:40+11:00" (`svg:676`).
+  /// "Tuesday 22 December 2026, 22:36:40+11:00" (`svg:656`).
   static func sent(_ date: Date, timeZone: TimeZone) -> String {
     format(date, "EEEE d MMMM yyyy, HH:mm:ssxxx", timeZone: timeZone)
   }
 
-  /// "23:12:05" (`svg:822`).
+  /// "23:12:05" (`svg:802`).
   static func clock(_ date: Date, timeZone: TimeZone) -> String {
     format(date, "HH:mm:ss", timeZone: timeZone)
   }
@@ -450,7 +450,7 @@ enum ToolCallsParts {
   }
 }
 
-/// A field of the panel (item 020349, F2; `svg:362-416`): a command or a stream, in its own
+/// A field of the panel (item 020349, F2; `svg:342-396`): a command or a stream, in its own
 /// scroll view. Nothing wraps: it clips, with the mockup's thin scrollers. Its text is
 /// selectable, whole lines 18 tall from edge to edge in `selection`.
 struct ToolCallsField: NSViewRepresentable {
@@ -512,7 +512,7 @@ final class ToolCallsFieldView: NSScrollView {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   /// The text's attributes: 18 a line, the baseline 13 below each line's top, a tab 16 wide
-  /// (`svg:391`: a tabbed line starts at x 26).
+  /// (`svg:371`: a tabbed line starts at x 26).
   static var attributes: [NSAttributedString.Key: Any] {
     let style = NSMutableParagraphStyle()
     style.minimumLineHeight = M.line

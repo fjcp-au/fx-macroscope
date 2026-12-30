@@ -102,7 +102,7 @@ struct OutsideTranscriptMockupScenesTests {
       pane.showCallDetails = { picked.entry = $0 }
       if panel {
         let host = NSHostingView(
-          // Who the mockup's agent is (`svg:684-691`): the app reads these from the session.
+          // Who the mockup's agent is (`svg:664-671`): the app reads these from the session.
           rootView: ToolCallsSlotView(
             pane: pane, agent: "transcript-mockup",
             who: ToolCallsWho(

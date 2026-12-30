@@ -59,7 +59,7 @@ enum StaticSharedRows {
   private typealias S = StaticTranscriptStyle
 
   /// The space between two rows, by their kinds: `lineGap` between two lines, else `entryGap`;
-  /// both 8 since 020349 (`svg:132-160`).
+  /// both 8 since 020349 (`svg:112-140`).
   static func gap(after above: TranscriptRow.Kind, before below: TranscriptRow.Kind) -> CGFloat {
     above.isLine && below.isLine ? lineGap : S.entryGap
   }
@@ -165,7 +165,7 @@ enum StaticSharedRows {
 
   // MARK: The parts
 
-  /// The human's words in the bubble (020349, `svg:197-203`): `humanFill`, radius 10, no outline;
+  /// The human's words in the bubble (020349, `svg:177-183`): `humanFill`, radius 10, no outline;
   /// the words `primaryInk`, right-aligned `cellPadding` from the right edge, on the agent's
   /// text cell's baselines (the first 23 from the top, then `lineSpacing`), and its height,
   /// 20 + 18 a line. His words alone: the editor context goes to the panel. A line the harness
@@ -324,8 +324,8 @@ enum StaticSharedRows {
     var icon: TranscriptGlyph?
   }
 
-  /// A cell's colours in each state (020349, `svg:4-15`, `svg:269-270`, `svg:344-347`,
-  /// `svg:766-767`): clicked wins, then waiting, then hovered.
+  /// A cell's colours in each state (020349, `svg:4-15`, `svg:249-250`, `svg:324-327`,
+  /// `svg:746-747`): clicked wins, then waiting, then hovered.
   struct CellLook: Equatable {
     var fill: NSColor
     var tag: NSColor
@@ -424,7 +424,7 @@ enum StaticSharedRows {
       showsResult: true)
   }
 
-  /// The cell (020349, `svg:58-60`, `svg:132-155`), from its top left:
+  /// The cell (020349, `svg:38-40`, `svg:112-135`), from its top left:
   /// - 38 tall a row, one row per command, the rows touching, a `rule` between them from the
   ///   tag's edge
   /// - the tag 0 to 118, full height, rounded on the left as the cell is, square on the right

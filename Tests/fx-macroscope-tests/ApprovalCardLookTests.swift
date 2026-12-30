@@ -5,7 +5,7 @@ import Testing
 @testable import fx_macroscope
 
 /// The approval card's shape and heading, from the locked mockup's section 5 (020349 E,
-/// `svg:778-803`): points from the bar's top, just under the rule (the mockup's y 403). The
+/// `svg:758-783`): points from the bar's top, just under the rule (the mockup's y 403). The
 /// drawn card is checked by `OutsideApprovalOrderTests` and package E's probes.
 @MainActor
 struct ApprovalCardLookTests {

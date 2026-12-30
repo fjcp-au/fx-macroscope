@@ -54,8 +54,9 @@ enum TranscriptGlyph: Equatable {
     case .tool:
       Self.icon(color) {
         [
-          // The wrench (the mockup's `icon-tool`, `svg:25-30`; the head's arc drawn as a polyline): a ring of radius 2.6 round (9.6, 4.4), open
-          // toward the top right, its handle to the bottom left.
+          // The wrench (the mockup's `icon-tool`, `svg:25-30`; the head's arc drawn as a
+          // polyline): a ring of radius 2.6 round (9.6, 4.4), open toward the top right, its
+          // handle to the bottom left.
           Self.line([
             (12.16, 3.95), (11.85, 5.7), (10.49, 6.84), (8.71, 6.84), (7.35, 5.7),
             (7.04, 3.95), (7.93, 2.41), (9.6, 1.8), (10.05, 1.84),

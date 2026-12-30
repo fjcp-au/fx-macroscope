@@ -221,7 +221,7 @@ struct ToolCallsContentView: View {
     }
   }
 
-  /// The panel's own scroller (`svg:605`), when the content runs past it: 3 wide, its left
+  /// The panel's own scroller (`svg:585`), when the content runs past it: 3 wide, its left
   /// edge 6 in from the panel's right, on a track from 6 below the band to 6 above the
   /// bottom.
   static func knob(_ scrolled: Scrolled, width: CGFloat) -> CGRect? {
@@ -269,7 +269,7 @@ struct ToolCallsItemView: View {
     }
   }
 
-  /// A field's box (`svg:363`): `fieldFill`, outlined `fieldStroke`, radius `fieldRadius`.
+  /// A field's box (`svg:343`): `fieldFill`, outlined `fieldStroke`, radius `fieldRadius`.
   static var fieldBox: some View {
     let shape = RoundedRectangle(cornerRadius: S.fieldRadius)
     return shape.fill(Color(nsColor: S.fieldFill))
@@ -286,7 +286,7 @@ struct ToolCallsItemView: View {
   }
 }
 
-/// A command's card (`svg:519-521`): `cardFill` in a `cardStroke` outline, radius 10, its
+/// A command's card (`svg:499-501`): `cardFill` in a `cardStroke` outline, radius 10, its
 /// 32-point head in `cardHeadFill` reading "Command 1" in bold and "of 2" after it.
 struct ToolCallsCardBox: View {
   let index: Int
@@ -317,10 +317,10 @@ struct ToolCallsCardBox: View {
 }
 
 extension ToolCallsLook {
-  /// An empty stream's words (`svg:593`).
+  /// An empty stream's words (`svg:573`).
   static let noneWords = "None"
 
-  /// A card's head: "Command 1", then "of 2" (`svg:521`).
+  /// A card's head: "Command 1", then "of 2" (`svg:501`).
   static func cardTitle(index: Int) -> String { "Command \(index)" }
   static func cardCount(_ count: Int) -> String { "of \(count)" }
 }

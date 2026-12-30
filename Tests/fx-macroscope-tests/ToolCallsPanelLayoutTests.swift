@@ -7,13 +7,13 @@ import Testing
 @testable import fx_macroscope
 
 /// The panel's content as the mockup lays it out (item 020349, package F2): what each call
-/// and message shows, and where each label, field and card goes (`svg:356-422`, `svg:509-600`,
-/// `svg:659-691`). Content coordinates: x from the panel's left, y down from the band's bottom.
+/// and message shows, and where each label, field and card goes (`svg:336-402`, `svg:489-580`,
+/// `svg:639-671`). Content coordinates: x from the panel's left, y down from the band's bottom.
 @MainActor
 @Suite struct ToolCallsPanelLayoutTests {
   private typealias M = ToolCallsMetrics
 
-  /// The panel's width in the mockup (`svg:352`: 652 to 1148) and its room under the band
+  /// The panel's width in the mockup (`svg:332`: 652 to 1148) and its room under the band
   /// (56 to 872).
   private let width = CGFloat(496)
   private let room = CGFloat(816)
@@ -151,7 +151,7 @@ import Testing
     #expect(!place)
   }
 
-  /// The working folder as the mockup words it (`svg:684-685`; 020349's test review, finding 2).
+  /// The working folder as the mockup words it (`svg:664-665`; 020349's test review, finding 2).
   @Test func theWorkingFolderSaysWhenItIsTheHome() {
     let folder = ToolCallsParts.workingFolder
     #expect(folder("fx-agents-arch", nil, nil) == "fx-agents-arch (the agent's home)")
@@ -216,7 +216,7 @@ import Testing
     return (labels, fields, cards)
   }
 
-  /// Section 2 (`svg:361-422`): the stderr field grows to fill the panel in whole lines,
+  /// Section 2 (`svg:341-402`): the stderr field grows to fill the panel in whole lines,
   /// and the content ends 28 below the exit code.
   @Test func sectionTwosFieldsSitWhereTheMockupPutsThem() {
     let err = (0..<60).map { "line \($0)" }
@@ -258,7 +258,7 @@ import Testing
     #expect((fields.first?.height ?? 0) >= M.fieldHeight(lines: 3))
   }
 
-  /// Section 3 (`svg:519-574`): cards 16 in and 16 below the band, the first label 30
+  /// Section 3 (`svg:499-554`): cards 16 in and 16 below the band, the first label 30
   /// below the head, the field 12 in from the card.
   @Test func sectionThreesCardsSitWhereTheMockupPutsThem() {
     let parts: [ToolCallsPart] = [
@@ -274,7 +274,7 @@ import Testing
     #expect(found.labels.last == CGFloat(260 + 30))
   }
 
-  /// Section 4 (`svg:664-691`): values 20 below their labels, the next label 32 below.
+  /// Section 4 (`svg:644-671`): values 20 below their labels, the next label 32 below.
   @Test func sectionFoursValuesStepAsTheMockups() {
     let parts: [ToolCallsPart] = [
       .value(label: "Message", lines: ["one", "two"]),
@@ -290,7 +290,7 @@ import Testing
     #expect(laid.height == CGFloat(148))
   }
 
-  /// The result's mark sits 8 after the word, its top 11 above the baseline (`svg:421`).
+  /// The result's mark sits 8 after the word, its top 11 above the baseline (`svg:401`).
   @Test func theMarkFollowsTheResultWord() {
     let parts: [ToolCallsPart] = [.result(word: "Succeeded", mark: .markOK, exitCode: 0)]
     let laid = ToolCallsLayout.lay(parts, width: width, wrap: noWrap)

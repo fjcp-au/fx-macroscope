@@ -316,7 +316,7 @@ struct OutsideApprovalOrderTests {
 
   // MARK: The mockup's card
 
-  /// The card for the mockup's section 5 approval (020349 E, `svg:778-803`): an unsandboxed
+  /// The card for the mockup's section 5 approval (020349 E, `svg:758-783`): an unsandboxed
   /// run-shell of two commands, with five minutes offered. It is the mockup's height, its
   /// heading is the tool's name in bold and where it runs, and its fields and buttons are
   /// where and as the mockup draws them (the scene test's probes check the rest).

@@ -77,7 +77,7 @@ final class StaticAnswerRow: NSView, StaticSelectableRow {
     var bottom: CGFloat = 0
   }
 
-  /// The agent's text cell's padding (020349, `svg:180-182`): 12 at the sides; the first
+  /// The agent's text cell's padding (020349, `svg:160-162`): 12 at the sides; the first
   /// baseline 23 from the top and the last 15 from the bottom, on `lineSpacing` lines (AppKit
   /// puts a line's extra height above its glyphs, so a line's baseline sits its font's
   /// descent above its foot).

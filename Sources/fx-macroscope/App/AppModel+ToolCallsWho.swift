@@ -1,7 +1,7 @@
 import Foundation
 import MacsModel
 
-/// Who an agent is, as its Tool Calls say under the human's message (item 020349, `svg:684-691`):
+/// Who an agent is, as its Tool Calls say under the human's message (item 020349, `svg:664-671`):
 /// "Working folder" and "Agent". A field the app doesn't know is nil, and its part then falls
 /// back (the row's title for the address) or is left out.
 struct ToolCallsWho: Equatable {

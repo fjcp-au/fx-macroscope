@@ -171,7 +171,7 @@ enum ToolCallsLook {
     count > 1 ? "\(count) commands" : nil
   }
 
-  /// The band's name for the human's message (`svg:664`).
+  /// The band's name for the human's message (`svg:644`).
   static let human = "Human"
 }
 
@@ -310,7 +310,7 @@ extension ToolCallsLook {
   }
 }
 
-/// What the panel's band shows (020349, F1, `svg:357-358`, `svg:511`, `svg:664`).
+/// What the panel's band shows (020349, F1, `svg:337-338`, `svg:491`, `svg:644`).
 enum ToolCallsBand: Equatable {
   /// A call: its icon (with the cell's unsandboxed badge), its name, and a run-shell's
   /// `2 commands` when it has several.

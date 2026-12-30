@@ -1,11 +1,11 @@
 {
   "colours": [
-    {"section": 2, "x": 1000, "y": 50, "hex": "#1A3046", "what": "the band, right of the name: the frame's top 12 under the 29-point column header and divider, band 44 (F1, svg:354)"},
-    {"section": 2, "x": 1100, "y": 92, "hex": "#24282E", "what": "the body just under the band (F1, svg:352)"},
-    {"section": 2, "x": 1147.5, "y": 400, "hex": "#0A84FF", "what": "the outline on the frame's straight right edge, 1.5 wide on x 1148 (F1, svg:352)"},
-    {"section": 2, "x": 651.5, "y": 600, "hex": "#0A84FF", "what": "the outline on the frame's straight left edge, below the arrow (F1, svg:352)"},
-    {"section": 2, "x": 645, "y": 81, "hex": "#24282E", "what": "the arrow's fill, left of the frame at the cell's middle (F1, svg:358)"},
-    {"section": 2, "x": 634, "y": 81, "hex": "#24282E", "what": "the arrow's fill near its tip at x 629, past the column's left edge (F1, svg:358)"}
+    {"section": 2, "x": 1000, "y": 50, "hex": "#1A3046", "what": "the band, right of the name: the frame's top 12 under the 29-point column header and divider, band 44 (F1, svg:334)"},
+    {"section": 2, "x": 1100, "y": 92, "hex": "#24282E", "what": "the body just under the band (F1, svg:332)"},
+    {"section": 2, "x": 1147.5, "y": 400, "hex": "#0A84FF", "what": "the outline on the frame's straight right edge, 1.5 wide on x 1148 (F1, svg:332)"},
+    {"section": 2, "x": 651.5, "y": 600, "hex": "#0A84FF", "what": "the outline on the frame's straight left edge, below the arrow (F1, svg:332)"},
+    {"section": 2, "x": 645, "y": 81, "hex": "#24282E", "what": "the arrow's fill, left of the frame at the cell's middle (F1, svg:338)"},
+    {"section": 2, "x": 634, "y": 81, "hex": "#24282E", "what": "the arrow's fill near its tip at x 629, past the column's left edge (F1, svg:338)"}
   ],
   "frames": [],
   "cursors": []

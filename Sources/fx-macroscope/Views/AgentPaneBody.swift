@@ -988,23 +988,23 @@ enum ComposerCaret {
   }
 }
 
-/// The approval card's geometry, from the locked mockup (020349 E, `svg:778-803`).
+/// The approval card's geometry, from the locked mockup (020349 E, `svg:758-783`).
 /// - **Points** are from the bar's top, just under the rule above it (the mockup's y 403),
 ///   and from the card's left edge, inside its 16-point inset.
 /// - **Rows:** the heading's, then per command a caption's (with several) and a field's, then
 ///   the rule, the comment field and the buttons; each row's height comes from here, so the
 ///   card's height is `height(commands:)`.
 enum ApprovalCardMetrics {
-  /// Left and right of everything on the card (`svg:779`).
+  /// Left and right of everything on the card (`svg:759`).
   static let inset: CGFloat = 16
   static let iconTop: CGFloat = 16
   static let headingX: CGFloat = 22
   static let headingBaseline: CGFloat = 28
-  /// The first "Command N of M" caption's baseline (`svg:784`).
+  /// The first "Command N of M" caption's baseline (`svg:764`).
   static let firstCaptionBaseline: CGFloat = 55
   /// From a caption's baseline to its field's top.
   static let captionToField: CGFloat = 8
-  /// From a field's bottom to the next caption's baseline (`svg:787`).
+  /// From a field's bottom to the next caption's baseline (`svg:767`).
   static let fieldToCaption: CGFloat = 22
   /// A sole command has no caption: its field's top (the mockup draws none; 8 under the
   /// heading's descent, as a caption's field sits).
@@ -1013,7 +1013,7 @@ enum ApprovalCardMetrics {
   /// A field's or a button's text: in from the left, and its baseline from the top.
   static let textX: CGFloat = 10
   static let textBaseline: CGFloat = 19
-  /// From the last field's bottom to the rule's top (its centre 16.5 below, `svg:792`).
+  /// From the last field's bottom to the rule's top (its centre 16.5 below, `svg:772`).
   static let fieldToRule: CGFloat = 16
   static let ruleToComment: CGFloat = 15
   static let commentHeight: CGFloat = 30
@@ -1059,7 +1059,7 @@ enum ApprovalCardMetrics {
     buttonsTop(commands: commands) + buttonHeight + bottom
   }
 
-  /// The mockup's width for a button it draws (`svg:797-801`); nil for any other, which takes
+  /// The mockup's width for a button it draws (`svg:777-781`); nil for any other, which takes
   /// its title's width and `buttonPadding` each side.
   static func buttonWidth(_ title: String) -> CGFloat? {
     switch title {
@@ -1171,7 +1171,7 @@ struct BaselineRow<Content: View>: View {
   }
 }
 
-/// The card's buttons (`svg:796-803`): 30 high, radius 6, the title primary and centred, its
+/// The card's buttons (`svg:776-783`): 30 high, radius 6, the title primary and centred, its
 /// baseline 19 down; `width` when the mockup sizes the button (`ApprovalCardMetrics.buttonWidth`),
 /// else the title's and 18 each side.
 struct ApprovalButtonStyle: ButtonStyle {
@@ -1195,7 +1195,7 @@ struct ApprovalButtonStyle: ButtonStyle {
   }
 }
 
-/// MICA asks to run something: the card the locked mockup draws (020349 E, `svg:778-803`).
+/// MICA asks to run something: the card the locked mockup draws (020349 E, `svg:758-783`).
 /// - **The heading:** the waiting call's icon (its badge when it runs outside), then its tool
 ///   name in bold and " needs your approval" (" to run outside the sandbox" when it does).
 /// - **The commands:** one field each, headed "Command N of M" when there are several; a
@@ -1293,7 +1293,7 @@ struct ApprovalCard: View {
   }
 
   /// The icon (14 × 14, 16 down; the badge when the call runs outside) and the heading, its
-  /// baseline 28 down and 22 in (`svg:780-782`), on the background's own inks.
+  /// baseline 28 down and 22 in (`svg:760-762`), on the background's own inks.
   private func headingRow(_ heading: AttributedString, waiting: ApprovalWaitingCall?) -> some View {
     ZStack(alignment: .topLeading) {
       BaselineRow(height: M.headingHeight(captioned: true), baseline: M.headingBaseline, x: M.headingX) {
@@ -1314,7 +1314,7 @@ struct ApprovalCard: View {
     .frame(maxWidth: .infinity, alignment: .topLeading)
   }
 
-  /// A field's box (`svg:785`): `fieldFill`, outlined `fieldStroke`, radius 6.
+  /// A field's box (`svg:765`): `fieldFill`, outlined `fieldStroke`, radius 6.
   private var fieldBox: some View {
     let shape = RoundedRectangle(cornerRadius: S.fieldRadius)
     return shape.fill(Color(nsColor: S.fieldFill))
@@ -1356,7 +1356,7 @@ struct ApprovalCard: View {
       .modifier(CopyCardText(text: text))
   }
 
-  /// The comment field (`svg:794-795`): a field 30 high, its text 10 in, baseline 19 down.
+  /// The comment field (`svg:774-775`): a field 30 high, its text 10 in, baseline 19 down.
   /// The pane holds the comment, so Agent › Stop the Turn (⌘.) denies with it too.
   private var commentField: some View {
     BaselineRow(height: M.commentHeight, baseline: M.textBaseline, x: M.textX) {

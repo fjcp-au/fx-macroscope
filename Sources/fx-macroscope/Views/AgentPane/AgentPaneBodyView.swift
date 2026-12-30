@@ -43,7 +43,7 @@ final class AgentPaneBodyView: NSView {
     // Since macOS 14 a view draws outside its bounds unless it clips (item 104658).
     clipsToBounds = true
     addSubview(container)
-    // The rule above the bar is the mockup's (020349 E, `svg:778`).
+    // The rule above the bar is the mockup's (020349 E, `svg:758`).
     separator.color = StaticTranscriptStyle.backgroundRule
     addSubview(separator)
     addSubview(bar)

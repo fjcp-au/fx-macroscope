@@ -41,7 +41,7 @@ struct StaticSharedRowsTests {
 
   // MARK: The cell (020349, package B)
 
-  /// The mockup's cell width (`svg:132`: 640 less 16 each side).
+  /// The mockup's cell width (`svg:112`: 640 less 16 each side).
   private static let cellWidth: CGFloat = 608
 
   /// `painted` laid out at the mockup's cell width.

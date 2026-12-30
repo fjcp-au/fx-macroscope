@@ -22,33 +22,33 @@ enum StaticTranscriptStyle {
   static let indent = CGFloat(TranscriptStyle.indent)
   static let chevronWidth = CGFloat(TranscriptStyle.chevronWidth)
   static let railGap = CGFloat(TranscriptStyle.railGap)
-  /// Between every two entries, whatever their kinds (`svg:132`, `svg:264`; 020349): macs's
+  /// Between every two entries, whatever their kinds (`svg:112`, `svg:244`; 020349): macs's
   /// own, not scopekit's `entryGap` (12) and `lineGap` (5), which FXIsoscope keeps.
   nonisolated static let entryGap: CGFloat = 8
-  /// The transcript column's padding, on every side (`svg:132`, `svg:221`).
+  /// The transcript column's padding, on every side (`svg:112`, `svg:201`).
   nonisolated static let columnPadding: CGFloat = 16
-  /// A cell's text inset from its left and right edges (`svg:181`, `svg:199`).
+  /// A cell's text inset from its left and right edges (`svg:161`, `svg:179`).
   nonisolated static let cellPadding: CGFloat = 12
-  /// One line of a cell: a one-line cell, and each command's row of a run-shell (`svg:132`,
-  /// `svg:148`).
+  /// One line of a cell: a one-line cell, and each command's row of a run-shell (`svg:112`,
+  /// `svg:128`).
   nonisolated static let cellRowHeight: CGFloat = 38
-  /// A cell's tag: its width, the icon's x and the tool name's x (`svg:58-60`, `svg:134-135`).
+  /// A cell's tag: its width, the icon's x and the tool name's x (`svg:38-40`, `svg:114-115`).
   nonisolated static let tagWidth: CGFloat = 118
   nonisolated static let tagIconX: CGFloat = 10
   nonisolated static let tagNameX: CGFloat = 30
   /// Where a cell's details start, and its result mark's x from the cell's right edge
-  /// (`svg:136-137`: 130, and 582 in a 608-wide cell).
+  /// (`svg:116-117`: 130, and 582 in a 608-wide cell).
   nonisolated static let detailX: CGFloat = 130
   nonisolated static let markInset: CGFloat = 26
-  /// A one-line cell's first baseline (`svg:135-136`).
+  /// A one-line cell's first baseline (`svg:115-116`).
   nonisolated static let cellBaseline: CGFloat = 23
-  /// A glyph's side (`svg:134`).
+  /// A glyph's side (`svg:114`).
   nonisolated static let glyphSide: CGFloat = 14
-  /// A one-line cell's icon top: 1 pt above centre, as the mockup draws it (`svg:134`).
+  /// A one-line cell's icon top: 1 pt above centre, as the mockup draws it (`svg:114`).
   nonisolated static let oneLineIconY: CGFloat = 11
-  /// The result mark's top in each row of a cell (`svg:137`, `svg:153`).
+  /// The result mark's top in each row of a cell (`svg:117`, `svg:133`).
   nonisolated static let markTop: CGFloat = 12
-  /// The unsandboxed badge's offset from the icon's top left (`svg:101-105`).
+  /// The unsandboxed badge's offset from the icon's top left (`svg:81-85`).
   nonisolated static let badgeOffset = CGPoint(x: 7, y: 6)
   static let innerGap = CGFloat(TranscriptStyle.innerGap)
   static let blockPadding = CGFloat(TranscriptStyle.blockPadding)
@@ -156,36 +156,36 @@ enum StaticTranscriptStyle {
   static let tagHoverFill = hex(0xA1A1A6)
   /// The tag's icon and name; the tick, the "?" and the badge's backing (`svg:1`).
   static let tagInk = hex(0x1C1C1E)
-  /// The clicked outline, a clicked tag, the panel's outline (`svg:15`, `svg:344`).
+  /// The clicked outline, a clicked tag, the panel's outline (`svg:15`, `svg:324`).
   static let accent = hex(0x0A84FF)
-  /// A clicked cell, the panel's band (`svg:344`, `svg:353`).
+  /// A clicked cell, the panel's band (`svg:324`, `svg:333`).
   static let clickedFill = hex(0x1A3046)
-  /// A clicked tag's icon and name (`svg:346`).
+  /// A clicked tag's icon and name (`svg:326`).
   static let clickedInk = hex(0xFFFFFF)
   /// The agent's and the human's words, panel values (`svg:7`).
   static let primaryInk = hex(0xFFFFFF)
   /// Details, panel labels, "of 2", "None" (`svg:8`).
   static let secondaryInk = hex(0xA0A0A0)
-  /// Between command rows in a cell (`svg:154`).
+  /// Between command rows in a cell (`svg:134`).
   static let rule = hex(0xFFFFFF, alpha: 0.15)
-  /// The transcript column's background (`svg:256`).
+  /// The transcript column's background (`svg:236`).
   static let columnFill = appearance(dark: hex(0x1E1E1E), light: .windowBackgroundColor)
-  /// Text drawn straight on `columnFill` (`svg:782`).
+  /// Text drawn straight on `columnFill` (`svg:762`).
   static let onBackgroundPrimary = appearance(dark: hex(0xFFFFFF), light: .labelColor)
-  /// Captions and icons drawn straight on `columnFill` (`svg:780`, `svg:784`).
+  /// Captions and icons drawn straight on `columnFill` (`svg:760`, `svg:764`).
   static let onBackgroundSecondary = appearance(dark: hex(0xA0A0A0), light: .secondaryLabelColor)
-  /// Rules drawn straight on `columnFill` (`svg:221`, `svg:778`, `svg:792`).
+  /// Rules drawn straight on `columnFill` (`svg:201`, `svg:758`, `svg:772`).
   static let backgroundRule = appearance(
     dark: hex(0xFFFFFF, alpha: 0.15), light: hex(0x000000, alpha: 0.15))
-  /// The waiting mark, the unsandboxed triangle (`svg:64`, `svg:93`).
+  /// The waiting mark, the unsandboxed triangle (`svg:44`, `svg:73`).
   static let yellow = hex(0xFFD60A)
-  /// A waiting call's outline (`svg:766`).
+  /// A waiting call's outline (`svg:746`).
   static let waitingStroke = hex(0xFFD60A, alpha: 0.6)
-  /// The human's bubble (`svg:197`): macs's own, not scopekit's `HumanInputColor` (FXIsoscope's).
+  /// The human's bubble (`svg:177`): macs's own, not scopekit's `HumanInputColor` (FXIsoscope's).
   static let humanFill = hex(0x183D62)
-  /// The panel's body (`svg:352`).
+  /// The panel's body (`svg:332`).
   static let panelFill = hex(0x24282E)
-  /// A command's card, its outline and its head band (`svg:519-520`).
+  /// A command's card, its outline and its head band (`svg:499-500`).
   static let cardFill = hex(0x2A2F37)
   static let cardStroke = hex(0xFFFFFF, alpha: 0.1)
   static let cardHeadFill = hex(0x34404E)
@@ -194,21 +194,21 @@ enum StaticTranscriptStyle {
   static let fieldStroke = hex(0xFFFFFF, alpha: 0.12)
   /// Every scroller the mockup draws (`svg:18`).
   static let scroller = hex(0xFFFFFF, alpha: 0.3)
-  /// Selected text in a panel field (`svg:388`).
+  /// Selected text in a panel field (`svg:368`).
   static let selection = hex(0x3B5E86)
-  /// Deny, Approve for 5 Minutes (`svg:797`).
+  /// Deny, Approve for 5 Minutes (`svg:777`).
   static let buttonFill = hex(0x48484A)
-  /// Baseline to baseline, every wrapped or listed line (`svg:181-182`).
+  /// Baseline to baseline, every wrapped or listed line (`svg:161-162`).
   nonisolated static let lineSpacing: CGFloat = 18
-  /// Cells, bubble, the tag's left corners, cards (`svg:132`).
+  /// Cells, bubble, the tag's left corners, cards (`svg:112`).
   static let cellRadius: CGFloat = 10
-  /// Fields, buttons (`svg:363`).
+  /// Fields, buttons (`svg:343`).
   static let fieldRadius: CGFloat = 6
-  /// The panel (`svg:352`). Nonisolated: the panel's `Shape` reads it off the main actor.
+  /// The panel (`svg:332`). Nonisolated: the panel's `Shape` reads it off the main actor.
   nonisolated static let panelRadius: CGFloat = 12
   /// Every outline but the clicked one and the panel's.
   nonisolated static let hairlineWidth: CGFloat = 1
-  /// The clicked outline and the panel's outline (`svg:344`).
+  /// The clicked outline and the panel's outline (`svg:324`).
   nonisolated static let clickedStroke: CGFloat = 1.5
 
   /// `Color.transcriptHairline`: a divider, a table's row rule.
@@ -275,7 +275,7 @@ enum StaticTranscriptStyle {
   }
 
   /// Text set on `lineSpacing` baselines, 18 apart: a text cell's and the bubble's wrapped
-  /// lines (`svg:181-182`, 020349), the body font, wrapping by word.
+  /// lines (`svg:161-162`, 20349), the body font, wrapping by word.
   static func spacedText(
     _ string: String, color: NSColor, alignment: NSTextAlignment = .natural
   ) -> NSMutableAttributedString {
@@ -300,7 +300,7 @@ enum StaticTranscriptStyle {
   }
 
   /// A text cell's height (the agent's text, the bubble): 23 to the first baseline, then 18 a
-  /// line, and 15 under the last (`svg:180-182`), so 20 + 18 a line.
+  /// line, and 15 under the last (`svg:160-162`), so 20 + 18 a line.
   static func textCellHeight(lines: Int) -> CGFloat {
     cellBaseline - lineSpacing + lineSpacing * CGFloat(max(lines, 1)) + 15
   }
@@ -448,7 +448,7 @@ final class StaticPaintedRow: NSView, StaticSelectableRow {
   private let layoutItems: Layout
   private var items: [Item] = []
   let image = StaticRowImage()
-  /// The spinner (`svg:77-86`) lives on a layer of its own over the row's bitmap, so its
+  /// The spinner (`svg:57-66`) lives on a layer of its own over the row's bitmap, so its
   /// turning never draws the row again (140642). The layer holds the spinner at rest; a
   /// keyframe animation turns it an eighth of a turn at a time, eight steps a second, and
   /// Core Animation runs it off the main thread. While the Mac's Reduce Motion is on it
