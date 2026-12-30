@@ -469,7 +469,7 @@ class TestSentBackCancelsTheRun:
         github = self.github(tmp_path, [True], calls)
         object.__setattr__(github, "to_pushed_commit", lambda: ("abc", "fix/mine"))
         object.__setattr__(github, "to_run", lambda commit, branch: {**self.RUNNING, "headBranch": run_branch})
-        assert github.execute() == 3
+        assert github.execute() == 6
         return calls
 
     def test_the_send_back_note_has_one_text_in_both_helpers(self) -> None:

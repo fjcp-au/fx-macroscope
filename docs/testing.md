@@ -94,8 +94,8 @@
   - **refuses** uncommitted or unpushed work
   - **`filter`:** passed to `ci.yml`'s `filter` input; the run is titled `ci [check] filter: <regex>` (so a run of another filter is never taken for it) and only runs `swift test --filter` of it, with the outside tests on, one lane and no app build (so no app to download)
   - **exit 5:** the run is still going or was cancelled: run the tool again
-  - **exit 3 (034137):** the agent's item was sent back (`build-queue --command sent-back` says yes): the run is cancelled and the slot freed; nothing to rerun
-  - **local runs** stop the same way, checked every 15 s, with exit 3
+  - **exit 6 (034137):** the agent's item was sent back (`build-queue --command sent-back` says yes): the run is cancelled and the slot freed; nothing to rerun
+  - **local runs** stop the same way, checked every 15 s, with exit 6
   - **`local` true:** the run on this Mac, in a build-queue slot, as before; `swift-test-outside` is always on this Mac
 - **`make-app` with `release` true:** by default dispatches suite `release` on the release tag at `HEAD` (a `v*` tag already pushed), waits, downloads the app, and checks it
   - **checks:** `codesign --verify --deep --strict`, and `Authority=FXMacroscope` for a release
