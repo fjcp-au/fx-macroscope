@@ -433,8 +433,7 @@ class TestSentBackCancelsTheRun:
     RUNNING: dict[str, Any] = {"databaseId": 7, "status": "in_progress", "conclusion": None, "url": "https://run/7",
                               "headBranch": "main", "createdAt": "2026-12-30T03:50:00Z"}
 
-    def github(self, tmp_path: Path, answers: list[bool], calls: list[list[str]], asked_since: list[Any] | None = None,
-               item: str | None = None) -> Any:
+    def github(self, tmp_path: Path, answers: list[bool], calls: list[list[str]], asked_since: list[Any] | None = None) -> Any:
         import _github
 
         def command(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -443,8 +442,7 @@ class TestSentBackCancelsTheRun:
 
         asked = iter(answers)
         return _github.GitHubRun(root=tmp_path, command=command, sleep=lambda seconds: None,
-                                  sent_back=lambda since: (asked_since.append(since) if asked_since is not None else None) or next(asked),
-                                  item=item)
+                                  sent_back=lambda since: (asked_since.append(since) if asked_since is not None else None) or next(asked))
 
     def test_a_send_back_cancels_the_run_and_says_so(self, tmp_path: Path) -> None:
         calls: list[list[str]] = []
@@ -458,17 +456,21 @@ class TestSentBackCancelsTheRun:
         assert since == ["2026-12-30T03:50:00Z"]
 
     def test_a_found_run_on_another_branch_is_left_running(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        calls: list[list[str]] = []
-        run = self.github(tmp_path, [True], calls, item="034137").wait_for(self.RUNNING)
-        assert run["sent_back"]
+        calls = self.executed(tmp_path, "other-branch")
         assert calls == []
         assert "left running" in capsys.readouterr().out
 
-    def test_a_found_run_on_the_items_own_branch_is_cancelled(self, tmp_path: Path) -> None:
-        calls: list[list[str]] = []
-        run = self.github(tmp_path, [True], calls, item="034137").wait_for({**self.RUNNING, "headBranch": "bli-034137-engineer"})
-        assert run["sent_back"]
+    def test_a_found_run_on_the_checkouts_branch_is_cancelled(self, tmp_path: Path) -> None:
+        calls = self.executed(tmp_path, "fix/mine")
         assert calls[0][1:3] == ["run", "cancel"]
+
+    def executed(self, tmp_path: Path, run_branch: str) -> list[list[str]]:
+        calls: list[list[str]] = []
+        github = self.github(tmp_path, [True], calls)
+        object.__setattr__(github, "to_pushed_commit", lambda: ("abc", "fix/mine"))
+        object.__setattr__(github, "to_run", lambda commit, branch: {**self.RUNNING, "headBranch": run_branch})
+        assert github.execute() == 3
+        return calls
 
     def test_the_send_back_note_has_one_text_in_both_helpers(self) -> None:
         import _build_slot
