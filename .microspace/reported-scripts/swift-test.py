@@ -36,14 +36,14 @@ import signal
 import subprocess
 import sys
 import time
-from dataclasses     import dataclass, replace
+from dataclasses     import dataclass, field, replace
 from datetime        import datetime
 from pathlib         import Path
 from typing          import Self
 
 from _checkout   import CheckoutError, CheckoutRule
 from _github     import REFUSED_EXIT as GITHUB_REFUSED, GitHubRun
-from _build_slot import (SENT_BACK_CODE, SENT_BACK_NOTE, TEST_SIZE, TIMED_OUT_CODE, BuildSlot, ItemID, NO_ITEM, NO_ITEM_RANK,
+from _build_slot import (SENT_BACK_NOTE, SENT_BACK_CODE, TEST_SIZE, TIMED_OUT_CODE, BuildSlot, ItemID, NO_ITEM, NO_ITEM_RANK,
                          Priority, SentBack, add_slot_arguments, checked_priority, run_build, signals_exit)
 
 type LineCount = int
@@ -149,8 +149,9 @@ def github_run(argv: list[str]) -> int:
     except CheckoutError as error:
         print(f"error: {error}")
         return GITHUB_REFUSED
+    sent_back = SentBack.from_environment()
     return FilteredGitHubRun(root=root, suite=GITHUB_SUITE, filter=args.filter,
-                             sent_back=SentBack.from_environment()).execute()
+                             sent_back=sent_back, item=sent_back.item).execute()
 
 
 @dataclass(frozen=True)
@@ -200,6 +201,8 @@ class SwiftTestRun:
     outside:  bool     = False
     item:     ItemID   = NO_ITEM
     priority: Priority = NO_ITEM_RANK
+    # stamped when the run is made, so a mark older than the run is never about it
+    sent_back: SentBack = field(default_factory=SentBack.from_environment)
 
     @classmethod
     def from_argv(cls, argv: list[str], cwd: Path) -> Self:
@@ -225,7 +228,7 @@ class SwiftTestRun:
         return f"swift test{outside}{filter_}"
 
     def to_slot(self) -> BuildSlot:
-        return BuildSlot(item=self.item, priority=self.priority, size=TEST_SIZE, run=self.to_label())
+        return BuildSlot(item=self.item, priority=self.priority, size=TEST_SIZE, run=self.to_label(), sent_back=self.sent_back)
 
     def to_filters(self) -> list[str | None]:
         # no filter: the whole suite, as chunks; a filter: just that
@@ -251,7 +254,6 @@ class SwiftTestRun:
             if log:
                 print(f"log of each chunk, as it runs: {log}", flush=True)
             codes: list[tuple[str | None, int]] = []
-            sent_back = SentBack.from_environment()
             for number, filter_ in enumerate(filters, start=1):
                 if chunked:
                     print(f"chunk {number}/{len(filters)}: {filter_}", flush=True)
@@ -259,9 +261,9 @@ class SwiftTestRun:
                 limit = (FIRST_CHUNK_LIMIT if number == 1 else CHUNK_LIMIT) if chunked else None
                 build = functools.partial(run_build, self.to_argv(on_host, filter_), cwd=self.root, tail_lines=TAIL_LINES,
                                           env=self.to_env(), timeout=limit, log=log,
-                                          stop_when=sent_back)
+                                          stop_when=self.sent_back)
                 proc  = build()
-                if proc.returncode == SENT_BACK_CODE:
+                if self.sent_back.fired and proc.returncode == SENT_BACK_CODE:
                     print(SENT_BACK_NOTE, flush=True)
                     write_log(log, f"=== chunk {number}/{len(filters)}: {filter_}: sent back, stopped\n")
                     returncode = SENT_BACK_CODE

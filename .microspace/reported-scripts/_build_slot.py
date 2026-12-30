@@ -136,6 +136,8 @@ class BuildSlot:
     run:      str        = ""
     # true only for this run's own claim: a claim held by hand is used, and left held
     claimed:  bool       = False
+    # when it says yes, the slot is freed even if it is a claim held by hand: the cancel path frees it on purpose
+    sent_back: SentBack | None = None
 
     def around(self, build: Callable[[], int]) -> int:
         """
@@ -171,7 +173,7 @@ class BuildSlot:
         print(f"build slot: {status}" + (", left held" if reply is Reply.HAND else ""))
 
     def free(self) -> None:
-        if not self.claimed:
+        if not self.claimed and not (self.sent_back and self.sent_back.fired):
             return
         try:
             result = self.queue.call("free")
@@ -199,6 +201,8 @@ class SentBack:
     since: str
     item:  ItemID | None
     queue: BuildQueue = field(default_factory=BuildQueue)
+    # set on the first yes: a stopped run's code can't say it, since a build may exit with SENT_BACK_CODE itself
+    fired: bool       = False
 
     @classmethod
     def from_environment(cls, queue: BuildQueue | None = None) -> Self:
@@ -206,14 +210,15 @@ class SentBack:
         since = datetime.now().astimezone().isoformat(timespec="seconds")
         return cls(since=since, item=found.group(1) if found else None, queue=queue or BuildQueue())
 
-    def __call__(self) -> bool:
+    def __call__(self, since: str | None = None) -> bool:
         if self.item is None:
             return False
         try:
-            result = self.queue.call("sent-back", "--item", self.item, "--since", self.since)
+            result = self.queue.call("sent-back", "--item", self.item, "--since", since or self.since)
         except SlotRefused:
             return False
-        return result.returncode == 0 and first_line(result.stdout).lower() == "yes"
+        self.fired = self.fired or (result.returncode == 0 and first_line(result.stdout).lower() == "yes")
+        return self.fired
 
 
 def run_build(argv: list[str], cwd: Path, tail_lines: int,
