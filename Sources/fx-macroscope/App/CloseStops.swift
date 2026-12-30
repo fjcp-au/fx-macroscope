@@ -3,7 +3,7 @@ import MacsModel
 
 /// The stops a close's wait sets (Close When Their Turns End, item 040533): Stop After This
 /// Turn for each active agent of the macrospace with no stop on it yet (a mid-turn one stops
-/// when its turn ends, an idle one at once), so none starts a turn from mail while the wait
+/// once its current tool call ends, an idle one at once), so none starts a turn from mail while the wait
 /// runs. It keeps the agents it stopped, and lifts only those.
 @MainActor
 final class CloseStops {
