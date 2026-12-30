@@ -81,7 +81,7 @@ struct TranscriptGlyphsTests {
   @Test func anIconIsAnOutlineInTheColourGiven() throws {
     let drawn = try Drawn(.info, color: StaticTranscriptStyle.hex(0xFF0000))
     #expect(near(drawn.pixel(7, 1), rgb(0xFF0000)), "the ring's top: \(drawn.pixel(7, 1))")
-    #expect(drawn.pixel(3, 3) == clear, "no fill: \(drawn.pixel(3, 3))")
+    #expect(drawn.pixel(10, 7) == clear, "no fill: \(drawn.pixel(10, 7))")
   }
 
   @Test func theToolIconDrawsInsideItsBoxInTheColourGiven() throws {
